@@ -455,13 +455,61 @@ pnlCardPoll();
               <div class="pnl-gauge"><div class="k">Network</div><div class="v" id="g-net">—</div><div class="pnl-bar"><i id="b-net" style="width:18%"></i></div></div>
             </div>
           </div>
+          <!-- Connection diagnostics: what the runtime really advertises and
+               whether players can open a session. Fed by the live /info.json
+               probe — no assumed or fabricated values, no credentials. -->
+          <div class="pnl-panel" id="pnl-diag">
+            <h3>Connection readiness</h3>
+            <p class="hint">Read live from this server's own runtime. A player can only load in when every row below is green.</p>
+            <div class="pnl-kv">
+              <div class="r"><span class="k">Startup status</span><span class="v" id="diag-status">
+                {{if eq $s.Status "online"}}<span style="color:#18E888">Online — runtime answered /info.json</span>
+                {{else if eq $s.Status "starting"}}<span style="color:#E8C418">Starting — waiting for the runtime to accept connections…</span>
+                {{else if eq $s.Status "unreachable"}}<span style="color:#E85454">Unreachable — the process is running but never answered /info.json</span>
+                {{else if eq $s.Status "error"}}<span style="color:#E85454">Error — see the console</span>
+                {{else}}<span>{{$s.Status}}</span>{{end}}
+              </span></div>
+              {{if $s.Handshake}}
+              <div class="r"><span class="k">Runtime version</span><span class="v">{{$s.Handshake.Server}} &middot; protocol {{$s.Handshake.Protocol}}</span></div>
+              <div class="r"><span class="k">Session provider</span><span class="v">
+                {{if $s.Handshake.EnhancedHostSupport}}<span style="color:#18E888">enhancedHostSupport on — clients can open a session</span>
+                {{else if $s.Handshake.OneSync}}<span style="color:#18E888">OneSync on — the server provides sessions</span>
+                {{else}}<span style="color:#E85454">Off — players will get &ldquo;Could not connect to session provider&rdquo;</span>{{end}}
+              </span></div>
+              <div class="r"><span class="k">sessionmanager</span><span class="v">
+                {{if $s.Handshake.SessionManager}}<span style="color:#18E888">running</span>
+                {{else}}<span style="color:#E85454">not started — the handshake cannot complete</span>{{end}}
+              </span></div>
+              <div class="r"><span class="k">Player capacity</span><span class="v">{{$s.Handshake.MaxClients}} slots{{if gt $s.Handshake.MaxClients 2048}} <span style="color:#E85454">(above the 2048 client limit)</span>{{end}}</span></div>
+              <div class="r"><span class="k">OneSync</span><span class="v">{{if $s.Handshake.OneSync}}on{{if $s.Handshake.OneSyncBig}} &middot; infinity{{end}}{{else}}off (legacy host model){{end}}</span></div>
+              <div class="r"><span class="k">Resources loaded</span><span class="v">{{$s.Handshake.Resources}}</span></div>
+              {{else}}
+              <div class="r"><span class="k">Runtime version</span><span class="v">— not sampled yet (start the server)</span></div>
+              <div class="r"><span class="k">Session provider</span><span class="v">— not sampled yet</span></div>
+              <div class="r"><span class="k">Player capacity</span><span class="v">{{.Slots}} slots configured</span></div>
+              {{end}}
+              <div class="r"><span class="k">Public endpoint</span><span class="v">{{.Host}}:{{$s.GameTCPPort}} (TCP+UDP)</span></div>
+              <div class="r"><span class="k">Network reachability</span><span class="v">
+                {{if .NetOK}}<span style="color:#18E888">endpoint accepts TCP connections</span>
+                {{else}}<span style="color:#E85454">not reachable: {{.NetErr}}</span>{{end}}
+              </span></div>
+              <div class="r"><span class="k">Server registration</span><span class="v">
+                {{if $s.KeyID}}registered with keymaster &middot; join code <code>/join/{{$s.JoinCode}}</code>
+                {{else}}<span style="color:#E85454">no server key issued — start the server to register</span>{{end}}
+              </span></div>
+              <div class="r"><span class="k">Players online</span><span class="v">{{.Players}} / {{.Slots}}</span></div>
+              <div class="r"><span class="k">Health</span><span class="v">{{.Health}}</span></div>
+            </div>
+            <p class="hint" style="margin-top:10px">Firewall: {{.Firewall}}</p>
+          </div>
+
           <div class="pnl-panel">
             <h3>Server info</h3><p class="hint">The host, contract and guest agent for this server.</p>
             <div class="pnl-kv">
               <div class="r"><span class="k">Host</span><span class="v">{{.Host}}</span></div>
               <div class="r"><span class="k">Server created</span><span class="v">{{unixfmt $s.CreatedAt}}</span></div>
               <div class="r"><span class="k">Contract</span><span class="v">{{$.PKG.Name}} &middot; Free</span></div>
-              <div class="r"><span class="k">Guest agent</span><span class="v" id="guest-agent" style="color:#18E888">connected</span></div>
+              <div class="r"><span class="k">Guest agent</span><span class="v" id="guest-agent">{{if eq $s.Status "online"}}connected{{else}}not connected{{end}}</span></div>
             </div>
           </div>
           <div class="pnl-panel">

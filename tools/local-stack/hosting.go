@@ -79,6 +79,9 @@ const (
 	hostStopping   = "stopping"
 	hostOffline    = "offline"
 	hostError      = "error"
+	// hostUnreachable means the process is alive but has not (yet) answered
+	// /info.json — game clients cannot complete a session in this state.
+	hostUnreachable = "unreachable"
 )
 
 // HostedServer is one customer city.
@@ -112,6 +115,28 @@ type HostedServer struct {
 	PlanTier    string         `json:"planTier,omitempty"`
 	PlanUpvotes int            `json:"planUpvotes,omitempty"`
 	DBs         []hostedDatabase `json:"dbs,omitempty"`
+
+	// Handshake is what the runtime actually advertised on /info.json the last
+	// time it answered — the exact values a connecting client acts on.
+	// Diagnostics only; never contains credentials.
+	Handshake *hostHandshake `json:"handshake,omitempty"`
+	// ReadyAt is when the readiness probe confirmed the server answers
+	// /info.json; 0 means it has not got that far.
+	ReadyAt int64 `json:"readyAt,omitempty"`
+}
+
+// hostHandshake is the subset of /info.json that decides whether a FiveM
+// client can build a session against this server.
+type hostHandshake struct {
+	EnhancedHostSupport bool   `json:"enhancedHostSupport"`
+	OneSync             bool   `json:"onesync"`
+	OneSyncBig          bool   `json:"onesync_big"`
+	MaxClients          int    `json:"maxClients"`
+	Protocol            int    `json:"protocol"`
+	Resources           int    `json:"resources"`
+	Server              string `json:"server,omitempty"`
+	SessionManager      bool   `json:"sessionManager"`
+	CheckedAt           int64  `json:"checkedAt"`
 }
 
 type hostingState struct {
@@ -721,8 +746,11 @@ func (m *hostingManager) ensureServerKey(s *HostedServer) {
 
 // healCfg upgrades configs written by older panel versions in place: sv_lan 1
 // (stock auth tickets off - players were rejected with "No authentication
-// ticket was specified") and the server's own keymaster key for heartbeats.
-// Never rewrites user content, only appends what is missing.
+// ticket was specified"), the server's own keymaster key for heartbeats, and
+// the session-provider settings that make Connect work on already-deployed
+// cities (see generateCfg for why these three lines are mandatory).
+// Never rewrites user content, only fixes managed keys and appends what is
+// missing.
 func (m *hostingManager) healCfg(s *HostedServer) {
 	p := filepath.Join(m.serverRoot(s), "server.cfg")
 	b, err := os.ReadFile(p)
@@ -745,9 +773,40 @@ func (m *hostingManager) healCfg(s *HostedServer) {
 			m.appendLog(s, "[system] server.cfg updated: game port now serves TCP and UDP on "+itoa(s.GameUDPPort))
 		}
 	}
+	// A slot count above 2048 is refused outright by connecting clients
+	// ("more slots than allowed by the current subscription"), so clamp any
+	// config that was written with one. Deliberately smaller values are the
+	// operator's choice and are left alone.
+	if re := regexp.MustCompile(`(?m)^\s*sv_maxclients\s+(\d+)\s*$`); re.MatchString(text) {
+		fixed := re.ReplaceAllStringFunc(text, func(line string) string {
+			f := re.FindStringSubmatch(line)
+			if len(f) < 2 {
+				return line
+			}
+			n, err := strconv.Atoi(f[1])
+			if err != nil || n <= 2048 {
+				return line
+			}
+			return "sv_maxclients 2048"
+		})
+		if fixed != text {
+			text = fixed
+			m.appendLog(s, "[system] server.cfg updated: sv_maxclients clamped to 2048 (client slot-policy limit)")
+		}
+	}
 	add := ""
 	if !strings.Contains(text, "sv_lan") {
 		add += "\n# added by the NSM Hosting panel: accept players without stock auth tickets\nsv_lan 1\n"
+	}
+	// SESSION PROVIDER repair (see generateCfg): a city with no session
+	// configuration at all is the one that produces "Could not connect to
+	// session provider". Later `set` lines win over earlier ones, so appending
+	// is safe and idempotent.
+	if !setKeyPresent(text, "onesync") {
+		add += "# added by the NSM Hosting panel: session provider (NSM-HOST:session-provider)\nset onesync on\n"
+	}
+	if !setKeyPresent(text, "sv_enhancedHostSupport") {
+		add += "set sv_enhancedHostSupport 1\n"
 	}
 	if s.KeyRaw != "" && !strings.Contains(text, "sv_nsmServerKey \""+s.KeyRaw+"\"") {
 		add += "sets sv_nsmServerKey \"" + s.KeyRaw + "\"\n"
@@ -756,8 +815,16 @@ func (m *hostingManager) healCfg(s *HostedServer) {
 		return
 	}
 	if err := os.WriteFile(p, []byte(text+add), 0o600); err == nil {
-		m.appendLog(s, "[system] server.cfg updated with connection settings (sv_lan / server key)")
+		m.appendLog(s, "[system] server.cfg updated with connection settings (session provider, sv_lan, server key)")
 	}
+}
+
+// setKeyPresent reports whether cfg already assigns a convar (via set/sets),
+// so the healing path never appends a duplicate override for operators who
+// deliberately changed it.
+func setKeyPresent(cfg, key string) bool {
+	re := regexp.MustCompile(`(?m)^\s*(set|sets)\s+` + regexp.QuoteMeta(key) + `\s`)
+	return re.MatchString(cfg)
 }
 
 // hostingPublicHostForPort maps a game port to the public host recorded for
@@ -870,16 +937,55 @@ func discoverResources(instDir string) []string {
 	return out
 }
 
+// hostingSlots returns the player slots written to sv_maxclients.
+//
+// Hard ceiling 2048: the connecting client refuses anything above it with
+// "This server uses more slots than allowed by the current subscription"
+// before a session is ever created (NetLibrary.cpp). With OneSync enabled the
+// server also needs the 2048 range to serve more than 32 players, because the
+// legacy host model is capped at 32.
+func hostingSlots() int {
+	if hostingPackage.Slots <= 0 {
+		return 48
+	}
+	if hostingPackage.Slots > 2048 {
+		return 2048
+	}
+	return hostingPackage.Slots
+}
+
 func (m *hostingManager) generateCfg(s *HostedServer, instDir string) string {
+	slots := hostingSlots()
 	var b strings.Builder
 	fmt.Fprintf(&b, "# %s — generated by the NSM Hosting panel\n", s.Name)
-	fmt.Fprintf(&b, "# package: %s (%d slots, %d GB RAM allocation)\n", hostingPackage.Name, hostingPackage.Slots, hostingPackage.RAMGB)
+	fmt.Fprintf(&b, "# package: %s (%d slots, %d GB RAM allocation)\n", hostingPackage.Name, slots, hostingPackage.RAMGB)
 	fmt.Fprintf(&b, "endpoint_add_tcp \"0.0.0.0:%d\"\n", s.GameUDPPort)
 	fmt.Fprintf(&b, "endpoint_add_udp \"0.0.0.0:%d\"\n", s.GameUDPPort)
 	fmt.Fprintf(&b, "sv_hostname \"%s\"\n", strings.ReplaceAll(s.Name, `"`, ""))
-	fmt.Fprintf(&b, "sv_maxclients %d\n", hostingPackage.Slots)
+	fmt.Fprintf(&b, "sv_maxclients %d\n", slots)
 	fmt.Fprintf(&b, "sets sv_region \"%s\"\n", s.Region)
 	b.WriteString("sets sv_nsmHosted \"1\"\n")
+	// SESSION PROVIDER — these two lines are what make "Connect" work.
+	//
+	// With no session configuration at all (the previous behaviour) the server
+	// answered /info.json with onesync=false and enhancedHostSupport=false, so
+	// a connecting client fell into the legacy "player is the GTA host" path:
+	// it calls hostGame() itself, the server's host stays unset, the client's
+	// host net id never matches the server's, and after 7.5s the mismatch
+	// detector fires (NetHook.cpp HS_HOSTED -> HS_MISMATCH), bails the network
+	// session, retries 3 times and finally raises
+	// "Could not connect to session provider".
+	//
+	// OneSync turns the server into the session provider and makes the client
+	// skip that mismatch detector entirely (NetHook.cpp: `if
+	// (cgi->OneSyncEnabled) return;`). It is also what the rest of NSM already
+	// uses (the server package template and the framework installer both write
+	// `set onesync on`), and it is the only mode that can honour the advertised
+	// slot count — the legacy host model is capped at 32 players.
+	b.WriteString("set onesync on\n")
+	// Kept for the legacy fallback path: when OneSync is off the server forces
+	// this flag off, so it is only ever honoured when the city is not OneSync.
+	b.WriteString("set sv_enhancedHostSupport 1\n")
 	// sv_lan 1 turns off the stock auth-ticket requirement - our stack runs
 	// ticketless and the server impl keeps internet play working in lan mode.
 	// Without it players are rejected with "No authentication ticket was specified".
@@ -1057,9 +1163,14 @@ func (m *hostingManager) start(s *HostedServer) error {
 	p := &hostedProc{cmd: cmd, in: stdin, done: make(chan struct{}), lastTime: time.Now()}
 	m.procs[s.ID] = p
 	if cur := m.find(s.ID); cur != nil {
-		cur.Status = hostOnline
+		// NOT online yet: the process existing proves nothing. The panel only
+		// reports "online" after the runtime answers /info.json, because that
+		// is the first point at which a FiveM client can build a session.
+		cur.Status = hostStarting
+		cur.ReadyAt = 0
+		cur.Handshake = nil
 		cur.LastStarted = time.Now().Unix()
-		m.logNL(cur, "[system] status: online (pid "+strconv.Itoa(cmd.Process.Pid)+")")
+		m.logNL(cur, "[system] status: starting (pid "+strconv.Itoa(cmd.Process.Pid)+") — waiting for the server to accept connections")
 		m.saveLocked()
 	}
 	m.mu.Unlock()
@@ -1079,7 +1190,102 @@ func (m *hostingManager) start(s *HostedServer) error {
 		}
 		m.mu.Unlock()
 	}()
+	// readiness probe: flip to online only once the runtime answers
+	go m.probeReadiness(s.ID, cmd.Process.Pid)
 	return nil
+}
+
+// probeReadiness polls the server's own HTTP endpoint (the same /info.json a
+// connecting client reads) until it answers with a handshake, then marks the
+// server online. A failed/absent answer is reported honestly instead of
+// pretending the city is up.
+func (m *hostingManager) probeReadiness(id string, pid int) {
+	deadline := time.Now().Add(hostReadyTimeout)
+	var lastErr string
+	for time.Now().Before(deadline) {
+		m.mu.Lock()
+		p, ok := m.procs[id]
+		alive := ok
+		if ok {
+			select {
+			case <-p.done:
+				alive = false
+			default:
+			}
+		}
+		var s *HostedServer
+		if alive {
+			s = m.find(id)
+		}
+		m.mu.Unlock()
+		if !alive {
+			// the exit watcher has already recorded offline/error
+			return
+		}
+		if s == nil {
+			return
+		}
+		port := s.GameTCPPort
+		if port <= 0 {
+			port = s.GameUDPPort
+		}
+		hs, err := fetchHostHandshake(port)
+		if err == nil {
+			m.mu.Lock()
+			if cur := m.find(id); cur != nil {
+				cur.Status = hostOnline
+				cur.ReadyAt = time.Now().Unix()
+				cur.Handshake = hs
+				m.logNL(cur, fmt.Sprintf("[system] status: online (pid %d) — /info.json responding on port %d", pid, port))
+				m.logNL(cur, "[system] handshake advertised to clients: "+describeHandshake(hs))
+				for _, warn := range handshakeWarnings(hs) {
+					m.logNL(cur, "[warn] "+warn)
+				}
+				m.saveLocked()
+			}
+			m.mu.Unlock()
+			return
+		}
+		lastErr = err.Error()
+		time.Sleep(hostReadyInterval)
+	}
+	m.mu.Lock()
+	if cur := m.find(id); cur != nil {
+		cur.Status = hostUnreachable
+		m.logNL(cur, "[error] the server process is running but never answered /info.json — players cannot connect yet")
+		m.logNL(cur, "[error] last probe error: "+lastErr)
+		m.logNL(cur, "[system] the panel reports this server as unreachable, not online. Check the console above for the runtime error.")
+		m.saveLocked()
+	}
+	m.mu.Unlock()
+}
+
+// describeHandshake renders the client-relevant handshake fields for the log.
+// Never includes credentials.
+func describeHandshake(h *hostHandshake) string {
+	sm := "sessionmanager not started"
+	if h.SessionManager {
+		sm = "sessionmanager running"
+	}
+	return fmt.Sprintf("enhancedHostSupport=%t onesync=%t onesync_big=%t maxClients=%d protocol=%d resources=%d, %s",
+		h.EnhancedHostSupport, h.OneSync, h.OneSyncBig, h.MaxClients, h.Protocol, h.Resources, sm)
+}
+
+// handshakeWarnings turns an advertised handshake into the concrete reason a
+// player would be unable to join, so the panel states the cause instead of a
+// generic connection failure.
+func handshakeWarnings(h *hostHandshake) []string {
+	var out []string
+	if !h.EnhancedHostSupport && !h.OneSync {
+		out = append(out, "neither enhancedHostSupport nor OneSync is enabled: clients have no session provider and will fail with \"Could not connect to session provider\" — add `set sv_enhancedHostSupport 1` (onesync off) to server.cfg")
+	}
+	if !h.SessionManager {
+		out = append(out, "the system resource `sessionmanager` is not started: the session handshake never completes — add `start sessionmanager` to server.cfg")
+	}
+	if h.MaxClients > 2048 {
+		out = append(out, fmt.Sprintf("sv_maxclients is %d but clients refuse anything above 2048 (\"more slots than allowed by the current subscription\") — set sv_maxclients 2048", h.MaxClients))
+	}
+	return out
 }
 
 func (m *hostingManager) pump(id string, r io.Reader) {
@@ -1222,6 +1428,15 @@ func (m *hostingManager) checkDiskAllowance(s *HostedServer, incomingMB int64) e
 		return fmt.Errorf("storage limit reached: %d MB of %d MB configured maximum used — delete files or backups before writing more", used, limit)
 	}
 	return nil
+}
+
+// invalidateDisk drops the cached disk usage for a city. Callers MUST use this
+// instead of touching diskMemo directly: diskUsage reads and writes the map
+// under m.mu, so an unlocked write is a concurrent-map-write crash.
+func (m *hostingManager) invalidateDisk(id string) {
+	m.mu.Lock()
+	delete(m.diskMemo, id)
+	m.mu.Unlock()
 }
 
 func (m *hostingManager) diskUsage(s *HostedServer) int64 {
@@ -1452,6 +1667,10 @@ func dashboardServerPage(w http.ResponseWriter, r *http.Request) {
 		planTier = snap.PlanTier
 		planUp = snap.PlanUpvotes
 	}
+	// Connection diagnostics — what the runtime advertises and whether the
+	// allocated ports are actually answering. Values come from the live probe,
+	// never from assumptions; no credential is ever included.
+	netOK, netErr := endpointReachable(publicHostOf(snap), snap.GameTCPPort, 3*time.Second)
 	renderPage(w, r, "panel-manage", map[string]interface{}{
 		"Title": snap.Name + " - NSM Hosting", "S": snap, "PKG": hostingPackage,
 		"Tab": panelTab(r.URL.Query().Get("tab")), "Players": players,
@@ -1460,6 +1679,8 @@ func dashboardServerPage(w http.ResponseWriter, r *http.Request) {
 		"Firewall": m.firewallNote, "PkgWarn": serverFilesWarning(),
 		"Net": hostNetInfo(), "PlanTier": planTier, "PlanUpvotes": planUp,
 		"Apps": oneClickApps, "Tiers": planTiers,
+		"Ready": hostReadyTimeout, "Slots": hostingSlots(),
+		"NetOK": netOK, "NetErr": netErr, "Health": handshakeSummary(snap),
 	})
 }
 
@@ -1779,7 +2000,7 @@ func apiHostFileWrite(w http.ResponseWriter, r *http.Request) {
 		sendJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 		return
 	}
-	hostMgr().diskMemo[s.ID] = diskMemo{} // invalidate
+	hostMgr().invalidateDisk(s.ID) // invalidate
 	sendJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
@@ -1826,7 +2047,7 @@ func apiHostFileOp(w http.ResponseWriter, r *http.Request) {
 		sendJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 		return
 	}
-	hostMgr().diskMemo[s.ID] = diskMemo{}
+	hostMgr().invalidateDisk(s.ID)
 	sendJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
@@ -1873,7 +2094,7 @@ func apiHostUpload(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusConflict)
 		return
 	}
-	hostMgr().diskMemo[s.ID] = diskMemo{}
+	hostMgr().invalidateDisk(s.ID)
 	http.Redirect(w, r, "/dashboard/"+s.ID+"?tab=files", http.StatusSeeOther)
 }
 
