@@ -585,7 +585,9 @@ pnlCardPoll();
             <h3>Server access</h3><p class="hint">Share these with your community's developers — the password is yours to change at any time.</p>
             <div class="pnl-kv" style="margin-bottom:16px">
               <div class="r"><span class="k">IP</span><span class="v">{{.Host}}</span></div>
-              <div class="r"><span class="k">Port</span><span class="v">{{$s.GameTCPPort}}</span></div>
+              <div class="r"><span class="k">Game port</span><span class="v">{{$s.GameTCPPort}} (TCP+UDP) &middot; connect: <code>{{.Host}}:{{$s.GameTCPPort}}</code></span></div>
+              <div class="r"><span class="k">FTP host</span><span class="v">{{.FTPHost}}</span></div>
+              <div class="r"><span class="k">FTP port</span><span class="v">{{$s.FTPPort}} (passive data port {{$s.PassivePort}})</span></div>
               <div class="r"><span class="k">Username</span><span class="v">{{$s.FTPUser}}</span></div>
               <div class="r"><span class="k">Password</span><span class="v"><span id="ftp-pass2" data-pass="{{$s.FTPPass}}">••••••••••</span>
                 <button class="pnl-lock" onclick="pnlShowPass2(this)">&#128065; show password</button></span></div>
@@ -742,7 +744,7 @@ pnlCardPoll();
 
           {{if eq $tab "files"}}
           <div class="pnl-panel">
-            <h3>Files</h3><p class="hint">Manager + FileZilla. FTP: <code>{{.FTPHost}}:{{$s.FTPPort}}</code> (user <code>{{$s.FTPUser}}</code>) — greeting must say <code>220 NSM Hosting FTP ready</code>. Connect to the IP address shown here (not the website domain — web proxies do not forward raw FTP ports). If the connection times out, allow TCP {{$s.FTPPort}} and TCP {{$s.PassivePort}} through the machine's firewall.</p>
+            <h3>Files</h3><p class="hint">Manager + FileZilla. Server <code>{{.FTPHost}}</code>, port <code>{{$s.FTPPort}}</code> (plain FTP), user <code>{{$s.FTPUser}}</code> — greeting must say <code>220 NSM Hosting FTP ready</code>. Connect to the IP address shown here (not the website domain — web proxies do not forward raw FTP ports). In FileZilla leave <b>Transfer mode: Passive</b> and the encryption setting on <b>Use explicit FTP over TLS if available</b>; the session is protected with TLS when your client asks for it. If the connection times out, allow TCP {{$s.FTPPort}} <b>and</b> TCP {{$s.PassivePort}} through the machine's firewall — passive mode opens {{$s.PassivePort}} for the data channel, and a blocked data port shows up as "Connection timed out" *after* a successful login.</p>
             <div style="display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap">
               <button class="pnl-mini-btn" onclick="fmUp()">&#8593; up</button>
               <button class="pnl-mini-btn" onclick="fmNew()">+ new file</button>

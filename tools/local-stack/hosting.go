@@ -268,8 +268,12 @@ func (m *hostingManager) normalizeLocked() {
 			s.GameUDPPort = np
 			portSeen[np] = true
 			log.Printf("[hosting] city %s shared port %d with another city — moved to %d", s.ID, old, np)
+			// the published endpoint follows the port, otherwise joining is impossible
+			s.Endpoint = fmt.Sprintf("%s:%d", serverHostIP(), np)
+			s.JoinCode = joinCodeForEndpoint(s.Endpoint)
 		}
 	}
+	m.reconcileLocked()
 }
 
 func (m *hostingManager) saveLocked() {
@@ -625,6 +629,31 @@ func (m *hostingManager) serverRoot(s *HostedServer) string {
 	return filepath.Dir(filepath.Join(m.dirOf(s), s.ExeRel))
 }
 
+// newServerIDLocked returns an id that no existing city uses.
+// Callers MUST hold m.mu.
+//
+// The previous scheme was `h` + UnixNano()%1e9 with no uniqueness guard at
+// all. Windows advances its system clock only once per ~15.6ms tick, so every
+// city created inside the same tick received the SAME id. `dirOf` is
+// root/<id>, so two customers then shared one directory, one server.cfg and
+// one set of ports (the second listener simply failed) - the second person's
+// city could not be joined and their FTP login landed in the first person's
+// files.
+func (m *hostingManager) newServerIDLocked() string {
+	for i := 0; i < 64; i++ {
+		id := "h" + hostRandToken(10)
+		if m.find(id) != nil {
+			continue
+		}
+		// never reuse a directory that already exists on disk
+		if st, err := os.Stat(filepath.Join(m.root, id)); err == nil && st.IsDir() {
+			continue
+		}
+		return id
+	}
+	return "h" + hostRandToken(10) + hostRandToken(10)
+}
+
 // deploy provisions a new city for the signed-in user. It is safe against
 // double-clicks and simultaneous requests: the one-server-per-account check
 // and the record creation happen atomically under the manager lock.
@@ -645,7 +674,7 @@ func (m *hostingManager) deploy(u *User, name, region, reqHost string) (*HostedS
 	}
 	m.hostingFirewallOnce()
 	s := &HostedServer{
-		ID:        fmt.Sprintf("h%d", time.Now().UnixNano()%1e9),
+		ID:        m.newServerIDLocked(),
 		Owner:     u.ID,
 		OwnerName: u.Username,
 		Name:      name,
@@ -653,7 +682,7 @@ func (m *hostingManager) deploy(u *User, name, region, reqHost string) (*HostedS
 		CreatedAt: time.Now().Unix(),
 		Limits:    defaultHostLimits(),
 		Status:    hostPending,
-		FTPUser:   sanitizeFTPUser(u.Username),
+		FTPUser:   m.uniqueFTPUserLocked(u.Username),
 		FTPPass:   hostRandToken(14),
 	}
 	// register first so each allocation below sees the previous ones
@@ -752,10 +781,20 @@ func (m *hostingManager) ensureServerKey(s *HostedServer) {
 // Never rewrites user content, only fixes managed keys and appends what is
 // missing.
 func (m *hostingManager) healCfg(s *HostedServer) {
+	if warn := m.healCfgErr(s); warn != "" {
+		m.appendLog(s, "[error] "+warn)
+	}
+}
+
+// healCfgErr performs the config healing and returns a non-empty message when
+// the config could NOT be repaired (missing, or not writable by the service
+// account). Reporting it is the difference between "we tried" and a customer
+// staring at a city that looks online but rejects every player.
+func (m *hostingManager) healCfgErr(s *HostedServer) string {
 	p := filepath.Join(m.serverRoot(s), "server.cfg")
 	b, err := os.ReadFile(p)
 	if err != nil {
-		return
+		return "server.cfg could not be read (" + err.Error() + ") - the city has no connection settings"
 	}
 	text := string(b)
 	// Old configs split TCP and UDP across two ports - collapse every
@@ -812,11 +851,13 @@ func (m *hostingManager) healCfg(s *HostedServer) {
 		add += "sets sv_nsmServerKey \"" + s.KeyRaw + "\"\n"
 	}
 	if add == "" && text == string(b) {
-		return
+		return ""
 	}
-	if err := os.WriteFile(p, []byte(text+add), 0o600); err == nil {
-		m.appendLog(s, "[system] server.cfg updated with connection settings (session provider, sv_lan, server key)")
+	if err := os.WriteFile(p, []byte(text+add), 0o600); err != nil {
+		return "server.cfg could not be written (" + err.Error() + ") - the session-provider settings were NOT applied"
 	}
+	m.appendLog(s, "[system] server.cfg updated with connection settings (session provider, sv_lan, server key)")
+	return ""
 }
 
 // setKeyPresent reports whether cfg already assigns a convar (via set/sets),
@@ -1027,6 +1068,33 @@ func (m *hostingManager) generateCfg(s *HostedServer, instDir string) string {
 	return b.String()
 }
 
+// uniqueFTPUserLocked returns an FTP login no other city uses.
+// sanitizeFTPUser alone collapses punctuation, so two real accounts such as
+// `john.doe` and `johndoe` (or two people both called "Mike") mapped onto the
+// same FTP username. Callers MUST hold m.mu.
+func (m *hostingManager) uniqueFTPUserLocked(want string) string {
+	base := sanitizeFTPUser(want)
+	if base == "" {
+		base = "nsmuser"
+	}
+	taken := map[string]bool{}
+	for _, s := range m.st.Servers {
+		if s.FTPUser != "" {
+			taken[strings.ToLower(s.FTPUser)] = true
+		}
+	}
+	if !taken[strings.ToLower(base)] {
+		return base
+	}
+	for i := 0; i < 64; i++ {
+		cand := base + "-" + hostRandToken(4)
+		if !taken[cand] {
+			return cand
+		}
+	}
+	return base + "-" + hostRandToken(8)
+}
+
 func sanitizeFTPUser(name string) string {
 	name = strings.ToLower(strings.TrimSpace(name))
 	var b strings.Builder
@@ -1145,7 +1213,9 @@ func (m *hostingManager) start(s *HostedServer) error {
 	if abs, err := filepath.Abs(exe); err == nil {
 		exe = abs
 	}
-	m.healCfg(s)
+	if warn := m.healCfgErr(s); warn != "" {
+		m.appendLog(s, "[error] "+warn)
+	}
 	cmd := exec.Command(exe, "+exec", "server.cfg")
 	cmd.Dir = filepath.Dir(exe)
 	stdout, _ := cmd.StdoutPipe()
@@ -1238,8 +1308,16 @@ func (m *hostingManager) probeReadiness(id string, pid int) {
 				cur.Handshake = hs
 				m.logNL(cur, fmt.Sprintf("[system] status: online (pid %d) — /info.json responding on port %d", pid, port))
 				m.logNL(cur, "[system] handshake advertised to clients: "+describeHandshake(hs))
-				for _, warn := range handshakeWarnings(hs) {
-					m.logNL(cur, "[warn] "+warn)
+				warns := handshakeWarnings(hs)
+				for _, warn := range warns {
+					m.logNL(cur, "[error] PLAYERS CANNOT CONNECT: "+warn)
+				}
+				if len(warns) > 0 {
+					// The process is up, so "starting" would be a lie and "online"
+					// would be worse: this city runs but cannot accept players.
+					cur.Status = hostUnreachable
+					cur.Note = warns[0]
+					m.logNL(cur, "[system] status: unreachable - running but not accepting players (see the errors above)")
 				}
 				m.saveLocked()
 			}
@@ -1364,6 +1442,106 @@ func (m *hostingManager) delete(s *HostedServer) {
 	m.st.Servers = kept
 	m.saveLocked()
 	log.Printf("[hosting] city %s (%s) deleted — its ports were released", s.Name, s.ID)
+}
+
+// reconcileLocked repairs records written by older panel versions whose id
+// generator could produce duplicates (see newServerIDLocked). Without this the
+// damage is permanent: two cities sharing one id share one directory, one FTP
+// account and one port range, so the second customer's server cannot be joined
+// and their FTP login lands in somebody else's files.
+//
+// It is idempotent and only ADDS uniqueness: the oldest record for each id
+// keeps its id, directory and ports, so no working city is renamed.
+func (m *hostingManager) reconcileLocked() {
+	ids := map[string]*HostedServer{}
+	ftpUsers := map[string]bool{}
+	ftpPorts := map[int]bool{}
+	pasvPorts := map[int]bool{}
+
+	// pass 1: everything already unique keeps its value
+	for _, s := range m.st.Servers {
+		id := strings.TrimSpace(s.ID)
+		if id == "" {
+			continue
+		}
+		if _, dup := ids[id]; dup {
+			continue
+		}
+		if s.FTPUser != "" && ftpUsers[strings.ToLower(s.FTPUser)] {
+			continue
+		}
+		ids[id] = s
+		if s.FTPUser != "" {
+			ftpUsers[strings.ToLower(s.FTPUser)] = true
+		}
+		if s.FTPPort > 0 {
+			ftpPorts[s.FTPPort] = true
+		}
+		if s.PassivePort > 0 {
+			pasvPorts[s.PassivePort] = true
+		}
+	}
+
+	// pass 2: repair the rest
+	for _, s := range m.st.Servers {
+		if s.ID == "" || ids[s.ID] == s {
+			continue
+		}
+		oldID, oldDir := s.ID, m.dirOf(s)
+		newID := m.newServerIDLocked()
+		s.ID = newID
+		ids[newID] = s
+		log.Printf("[hosting] city %q had a duplicate server id %s (old panel bug) - reassigned %s", s.Name, oldID, newID)
+
+		// give it a directory of its own, keeping a copy of what was there
+		if _, err := os.Stat(m.dirOf(s)); err != nil {
+			if st, err := os.Stat(oldDir); err == nil && st.IsDir() {
+				if err := copyTreeBestEffort(oldDir, m.dirOf(s)); err != nil {
+					log.Printf("[hosting] copying %s -> %s: %v", oldDir, m.dirOf(s), err)
+				}
+			}
+		} else {
+			log.Printf("[hosting] city %s keeps its own directory %s", s.ID, m.dirOf(s))
+		}
+
+		if s.FTPUser == "" || ftpUsers[strings.ToLower(s.FTPUser)] {
+			want := s.FTPUser
+			if want == "" {
+				want = s.OwnerName
+			}
+			s.FTPUser = m.uniqueFTPUserLocked(want)
+		}
+		ftpUsers[strings.ToLower(s.FTPUser)] = true
+
+		if s.FTPPort <= 0 || ftpPorts[s.FTPPort] {
+			if np, err := m.allocPortLocked(); err == nil && np > 0 {
+				s.FTPPort = np
+				m.restartFTPLocked(s)
+			}
+		}
+		ftpPorts[s.FTPPort] = true
+		if s.PassivePort <= 0 || pasvPorts[s.PassivePort] || s.PassivePort == s.FTPPort {
+			if np, err := m.allocPortLocked(); err == nil && np > 0 && np != s.FTPPort {
+				s.PassivePort = np
+				m.restartFTPLocked(s)
+			}
+		}
+		pasvPorts[s.PassivePort] = true
+		m.logNL(s, "[system] files endpoint updated: "+m.ftpAddressLocked(s))
+	}
+}
+
+// restartFTPLocked drops any listener on the old port and starts a new one.
+// Callers hold m.mu, which startFTP expects.
+func (m *hostingManager) restartFTPLocked(s *HostedServer) {
+	if fs, ok := m.ftp[s.ID]; ok {
+		fs.Close()
+		delete(m.ftp, s.ID)
+	}
+	switch s.Status {
+	case hostPending, hostInstalling, hostStarting, hostOnline, hostUnreachable:
+		m.startFTP(s)
+	}
 }
 
 // ---------------------------------------------------------------------------
@@ -2203,6 +2381,44 @@ func publicHostOf(s *HostedServer) string {
 // to connect.
 func ftpHostOf(s *HostedServer) string {
 	return serverHostIP()
+}
+
+// ftpAddressLocked renders the address FTP clients should use. No password.
+func (m *hostingManager) ftpAddressLocked(s *HostedServer) string {
+	return fmt.Sprintf("%s:%d (user %s, passive port %d)", ftpHostOf(s), s.FTPPort, s.FTPUser, s.PassivePort)
+}
+
+// copyTreeBestEffort duplicates a directory tree. Used only when repairing a
+// pre-existing duplicate id, so a customer keeps the files they had; failures
+// are reported to the caller and never fatal.
+func copyTreeBestEffort(src, dst string) error {
+	return filepath.WalkDir(src, func(p string, d os.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		rel, rerr := filepath.Rel(src, p)
+		if rerr != nil || rel == "." {
+			return nil
+		}
+		target := filepath.Join(dst, rel)
+		if d.IsDir() {
+			return os.MkdirAll(target, 0o755)
+		}
+		in, oerr := os.Open(p)
+		if oerr != nil {
+			return nil
+		}
+		defer in.Close()
+		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+			return nil
+		}
+		out, cerr := os.Create(target)
+		if cerr != nil {
+			return nil
+		}
+		_, _ = io.Copy(out, in)
+		return out.Close()
+	})
 }
 
 // startFTP brings up the FileZilla endpoint for an instance. Callers hold

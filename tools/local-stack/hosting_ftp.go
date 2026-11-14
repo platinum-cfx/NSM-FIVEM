@@ -95,6 +95,12 @@ func loadOrCreateFTPCert() (tls.Certificate, error) {
 	return tls.X509KeyPair(certPEM, keyPEM)
 }
 
+// ftpIdleTimeout bounds a control session. FileZilla reconnects on 421, so a
+// generous window is friendlier than a tight one: the previous 10 minutes was
+// shorter than a real "open the site manager, come back later" pause and the
+// user then saw a dead connection instead of a reconnect.
+const ftpIdleTimeout = 30 * time.Minute
+
 type ftpServer struct {
 	ln          net.Listener
 	port        int
@@ -156,7 +162,7 @@ func (fc *ftpConn) upgradeTLS() error {
 	if err := tconn.Handshake(); err != nil {
 		return err
 	}
-	_ = tconn.SetDeadline(time.Now().Add(10 * time.Minute))
+	_ = tconn.SetDeadline(time.Now().Add(ftpIdleTimeout))
 	fc.c = tconn
 	fc.r = bufio.NewReader(tconn)
 	return nil
@@ -173,10 +179,13 @@ func (fs *ftpServer) handle(c net.Conn) {
 		}
 		_ = c.Close()
 	}()
-	_ = c.SetDeadline(time.Now().Add(10 * time.Minute))
+	// FileZilla sends ABOR as TCP urgent data; without this the command is
+	// never delivered and "cancel transfer" hangs (see hosting_ftp_oob.go).
+	enableOOBInline(c)
+	_ = c.SetDeadline(time.Now().Add(ftpIdleTimeout))
 	fc.reply("220 NSM Hosting FTP ready")
 	for {
-		_ = c.SetDeadline(time.Now().Add(10 * time.Minute))
+		_ = c.SetDeadline(time.Now().Add(ftpIdleTimeout))
 		line, err := fc.r.ReadString('\n')
 		if err != nil {
 			return
@@ -339,6 +348,16 @@ func (fs *ftpServer) handle(c net.Conn) {
 				}
 			}
 			fc.reply("550 not found")
+		case "ABOR":
+			// FileZilla sends ABOR to cancel a listing; closing the pending
+			// passive listener is what actually aborts it.
+			if fc.passive != nil {
+				_ = fc.passive.Close()
+				fc.passive = nil
+			}
+			fc.reply("226 abort successful")
+		case "ALLO", "ACCT", "SMNT":
+			fc.reply("200 ok")
 		case "REST":
 			fc.rest, _ = strconv.ParseInt(arg, 10, 64)
 			fc.reply("350 restarting at " + arg)
@@ -472,6 +491,12 @@ func (fc *ftpConn) openPassive() bool {
 	}
 	ln, err := net.Listen("tcp", fmt.Sprintf(":%d", fc.fs.passivePort))
 	if err != nil {
+		// The data port belongs to the city and is shared by all of its
+		// sessions, so a second simultaneous transfer used to fail here with a
+		// bare 425. Say why instead of failing silently.
+		if fc.fs.logf != nil {
+			fc.fs.logf(fmt.Sprintf("[ftp] passive port %d unavailable: %v", fc.fs.passivePort, err))
+		}
 		return false
 	}
 	fc.passive = ln
@@ -483,11 +508,15 @@ func (fc *ftpConn) acceptData() net.Conn {
 		return nil
 	}
 	ln := fc.passive
-	fc.passive = nil
-	_ = ln.(*net.TCPListener).SetDeadline(time.Now().Add(30 * time.Second))
+	if tl, ok := ln.(*net.TCPListener); ok {
+		_ = tl.SetDeadline(time.Now().Add(30 * time.Second))
+	}
 	c, err := ln.Accept()
-	_ = ln.Close()
 	if err != nil {
+		// stale listener (the client already moved on) - drop it so the next
+		// PASV opens a fresh one
+		_ = ln.Close()
+		fc.passive = nil
 		return nil
 	}
 	_ = c.SetDeadline(time.Now().Add(2 * time.Minute))
