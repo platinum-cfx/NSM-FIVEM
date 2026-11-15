@@ -76,4 +76,13 @@
 
   init();
   requestAnimationFrame(tick);
+
+  // In-app navigation replaces <body>: stop this canvas + its rAF loop so the
+  // next page's snow is the only one running (no invisible extra animation).
+  if (window.nsmOnSwap) {
+    window.nsmOnSwap(function () {
+      running = false;
+      if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
+    });
+  }
 })();

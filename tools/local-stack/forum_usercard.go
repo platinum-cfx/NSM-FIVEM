@@ -91,7 +91,8 @@ func apiForumUserCard(w http.ResponseWriter, r *http.Request) {
 	var pu *User
 	for i := range acc.Users {
 		if strings.EqualFold(acc.Users[i].Username, name) {
-			pu = &acc.Users[i]
+			var cp = acc.Users[i]
+			pu = &cp
 			break
 		}
 	}
@@ -100,6 +101,17 @@ func apiForumUserCard(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNotFound)
 		_, _ = w.Write([]byte(`{"error":"no such user"}`))
 		return
+	}
+	seenMs := pu.LastSeen
+	if seenMs <= 0 {
+		seenMs = pu.LastLogin
+	}
+	seenStr := "not yet"
+	if seenMs > 0 {
+		seenStr = formatRelativeTime(seenMs / 1000)
+		if time.Now().UnixMilli()-seenMs < 60_000 {
+			seenStr = "now"
+		}
 	}
 	card := map[string]interface{}{
 		"username":      pu.Username,
@@ -118,7 +130,9 @@ func apiForumUserCard(w http.ResponseWriter, r *http.Request) {
 		"joined":        pu.CreatedAt,
 		"joinedStr":     time.UnixMilli(pu.CreatedAt).Format("Jan 2, 2006"),
 		"memberForDays": int((time.Now().UnixMilli() - pu.CreatedAt) / 86400000),
-		"lastSeenStr":   time.UnixMilli(pu.LastLogin).Format("Jan 2, 2006 15:04"),
+		"lastSeen":      seenMs,
+		"lastSeenStr":   seenStr,
+		"online":        seenMs > 0 && time.Now().UnixMilli()-seenMs < 5*60*1000,
 		"profileURL":    "/u/" + url.PathEscape(pu.Username),
 	}
 	accMu.Unlock()

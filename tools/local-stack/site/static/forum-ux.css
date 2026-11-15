@@ -221,3 +221,45 @@
 /* ---------- Post action polish ---------- */
 .widget-button.like.has-like svg { fill: #fa6c8d !important; transition: transform 0.15s; }
 .widget-button.like.bump svg { transform: scale(1.35); }
+
+/* ---------- Presence ("Seen …") ---------- */
+.nsm-presence {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.nsm-presence-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.35);
+  flex: none;
+}
+.nsm-presence.is-online .nsm-presence-dot {
+  background: #35c46f;
+  box-shadow: 0 0 0 3px rgba(53, 196, 111, 0.18);
+  animation: nsm-presence-pulse 2.6s ease-in-out infinite;
+}
+@keyframes nsm-presence-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+/* ---------- Centered reading column (FiveM/Discourse topic layout) ----------
+   The post stream sits in the middle of the outlet with the timeline to its
+   right — and stays centered whether the left sidebar is open or collapsed. */
+.d-main-outlet > #topic-title,
+.d-main-outlet > .container.posts {
+  max-width: 996px;
+  margin-left: auto;
+  margin-right: auto;
+}
+.container.posts > .row {
+  justify-content: center;
+}
+@media (max-width: 980px) {
+  .d-main-outlet > #topic-title,
+  .d-main-outlet > .container.posts {
+    max-width: none;
+  }
+}

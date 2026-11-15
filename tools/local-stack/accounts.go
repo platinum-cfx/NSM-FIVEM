@@ -64,6 +64,7 @@ type User struct {
 	CreatedAt        int64    `json:"createdAt"`
 	UpdatedAt        int64    `json:"updatedAt,omitempty"`
 	LastLogin        int64    `json:"lastLogin,omitempty"`
+	LastSeen         int64    `json:"lastSeen,omitempty"`
 	ProfileViews     int      `json:"profileViews,omitempty"`
 	ProfileViewedBy  []string `json:"profileViewedBy,omitempty"`
 	TopicsViewed     []int64  `json:"topicsViewed,omitempty"`
@@ -821,6 +822,17 @@ func currentUser(r *http.Request) *User {
 		delete(acc.Sessions, tok)
 		saveAccountsLocked()
 		return nil
+	}
+	// Presence heartbeat: "Seen" on a profile means the last time this account
+	// was actually active, not just the last password login. Throttled to one
+	// write a minute per user so polling endpoints stay cheap.
+	if u != nil {
+		nowMs := time.Now().UnixMilli()
+		if nowMs-u.LastSeen > 60_000 {
+			u.LastSeen = nowMs
+			u.UpdatedAt = nowMs
+			saveAccountsLocked()
+		}
 	}
 	return u
 }
@@ -2615,14 +2627,22 @@ func buildDiscourseProfileData(targetCopy *User, cur *User, tab, msg, errMsg str
 	if lastPostSec > 0 {
 		lastPostStr = formatRelativeTime(lastPostSec)
 	}
-	lastSeenSec := targetCopy.LastLogin
+	lastSeenMs := targetCopy.LastSeen
+	if lastSeenMs <= 0 {
+		lastSeenMs = targetCopy.LastLogin
+	}
+	lastSeenSec := lastSeenMs
 	if lastSeenSec > 1_000_000_000_000 {
 		lastSeenSec = lastSeenSec / 1000
 	}
-	lastSeenStr := "just now"
+	lastSeenStr := "not yet"
 	if lastSeenSec > 0 {
 		lastSeenStr = formatRelativeTime(lastSeenSec)
 	}
+	if lastSeenMs > 0 && time.Now().UnixMilli()-lastSeenMs < 60_000 {
+		lastSeenStr = "now"
+	}
+	isOnline := lastSeenMs > 0 && time.Now().UnixMilli()-lastSeenMs < 5*60*1000
 
 	trustLevel := "member"
 	switch targetCopy.Role {
@@ -2946,6 +2966,8 @@ func buildDiscourseProfileData(targetCopy *User, cur *User, tab, msg, errMsg str
 		"JoinedStr":              joinedStr,
 		"LastPostStr":            lastPostStr,
 		"LastSeenStr":            lastSeenStr,
+		"LastSeenUnix":           lastSeenMs,
+		"IsOnline":               isOnline,
 		"ProfileViews":           realProfileViews,
 		"TrustLevelName":         trustLevel,
 		"DaysVisited":            realDaysVisited,

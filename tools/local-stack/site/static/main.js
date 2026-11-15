@@ -828,6 +828,12 @@
 
   // ---- Flicker-Free Instant SPA Navigation (No Full Page Reload on Click/Submit) ----
   var spaInFlight = false;
+  try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) {}
+  // Page scripts register teardown callbacks here; swapNow() runs them so an
+  // in-app navigation never leaves stale rAF loops or window listeners behind.
+  window.nsmOnSwap = function (cleanup) {
+    if (typeof cleanup === 'function') (window.__nsmCleanups = window.__nsmCleanups || []).push(cleanup);
+  };
 
   function applySPADocument(htmlText, finalUrl, pushState) {
     var parser = new DOMParser();
@@ -836,21 +842,64 @@
       window.location.href = finalUrl;
       return;
     }
-    // Style-correctness guard: the swap below replaces only <body>, so a page
-    // that needs different stylesheets/theme styles (forum vs home vs profile)
-    // rendered with the PREVIOUS page's CSS — the long-running "two designs /
-    // looks wrong until a hard reload" bug. Pages sharing the same <link>/<style>
-    // set keep the instant swap; anything else gets a real navigation, which is
-    // exactly the trusted "after reload" rendering.
-    var headSig = function (d) {
-      var nodes = d.head ? d.head.querySelectorAll('link, style') : [];
-      var parts = [];
-      for (var i = 0; i < nodes.length; i++) parts.push(nodes[i].outerHTML);
-      return parts.join('\n');
-    };
-    if (headSig(doc) !== headSig(document)) {
-      window.location.href = finalUrl;
-      return;
+    // Style-correctness WITHOUT a reload: the swap below replaces only <body>,
+    // so the incoming page's stylesheets are synced into <head> (and the ones it
+    // no longer uses are dropped) before the body is exchanged. Cross-section
+    // clicks (home <-> forum <-> profile) used to fall back to a full page load
+    // here, which is what made the whole site feel like it "jumped".
+    function absHref(el) {
+      try { return new URL(el.getAttribute('href'), window.location.href).href; } catch (e) { return ''; }
+    }
+    function isFontCss(href) {
+      return href.indexOf('fonts.googleapis.com') !== -1 || href.indexOf('fonts.gstatic.com') !== -1;
+    }
+    var wantedLinks = [], wantedSet = {};
+    var incoming = doc.head ? doc.head.querySelectorAll('link[rel="stylesheet"]') : [];
+    for (var wl = 0; wl < incoming.length; wl++) {
+      var wh = absHref(incoming[wl]);
+      if (wh && !wantedSet[wh]) { wantedSet[wh] = true; wantedLinks.push(wh); }
+    }
+    var haveSet = {}, staleLinks = [];
+    var liveLinks = document.head.querySelectorAll('link[rel="stylesheet"]');
+    for (var cl = 0; cl < liveLinks.length; cl++) {
+      var ch = absHref(liveLinks[cl]);
+      if (!ch) continue;
+      haveSet[ch] = true;
+      if (!wantedSet[ch] && !isFontCss(ch)) staleLinks.push(liveLinks[cl]);
+    }
+    var missingLinks = [];
+    for (var mi = 0; mi < wantedLinks.length; mi++) {
+      if (!haveSet[wantedLinks[mi]]) missingLinks.push(wantedLinks[mi]);
+    }
+    function preloadStyles() {
+      if (!missingLinks.length) return Promise.resolve();
+      return Promise.all(missingLinks.map(function (href) {
+        return new Promise(function (resolve) {
+          var lnk = document.createElement('link');
+          lnk.rel = 'stylesheet';
+          lnk.href = href;
+          lnk.setAttribute('data-nsm-spa', '1');
+          lnk.onload = lnk.onerror = function () { resolve(); };
+          document.head.appendChild(lnk);
+          setTimeout(resolve, 500);
+        });
+      }));
+    }
+    function syncInlineStyles() {
+      var olds = document.head.querySelectorAll('style[data-nsm-inline]');
+      for (var o = 0; o < olds.length; o++) olds[o].parentNode.removeChild(olds[o]);
+      var news = doc.head ? doc.head.querySelectorAll('style') : [];
+      for (var n = 0; n < news.length; n++) {
+        var st = document.createElement('style');
+        st.setAttribute('data-nsm-inline', '1');
+        st.textContent = news[n].textContent;
+        document.head.appendChild(st);
+      }
+    }
+    function dropStaleStyles() {
+      for (var s = 0; s < staleLinks.length; s++) {
+        if (staleLinks[s].parentNode) staleLinks[s].parentNode.removeChild(staleLinks[s]);
+      }
     }
     // stop timers bound to the old page before the DOM goes away
     if (window.__nsmTimers && window.__nsmTimers.length) {
@@ -874,6 +923,14 @@
     var bodyHTML = doc.body.innerHTML;
 
     function swapNow() {
+      // let page scripts (snow, forum-ux tickers, …) shut down cleanly first
+      if (window.__nsmCleanups && window.__nsmCleanups.length) {
+        var cleans = window.__nsmCleanups;
+        window.__nsmCleanups = [];
+        for (var ci = 0; ci < cleans.length; ci++) {
+          try { cleans[ci](); } catch (e) {}
+        }
+      }
       document.body.className = bodyClass;
       if (bodyStyle) {
         document.body.setAttribute('style', bodyStyle);
@@ -915,30 +972,83 @@
         } catch (e) {}
       }
       if (samePath) {
-        window.scrollTo(0, prevScrollY);
+        // clamp: the new page may be shorter, and an unclamped restore makes the
+        // viewport visibly snap to the bottom while the tab content changes
+        var maxY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+        window.scrollTo(0, Math.min(prevScrollY, maxY));
       } else {
         window.scrollTo(0, 0);
       }
       state.selectedEp = '';
       initNSMPage();
+      try { window.dispatchEvent(new CustomEvent('nsm:page-swapped', { detail: { url: finalUrl } })); } catch (e) {}
     }
 
-    var fancy = false;
-    if (document.startViewTransition && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    function prepareAndSwap() {
+      return preloadStyles().then(function () {
+        syncInlineStyles();
+        dropStaleStyles();
+        swapNow();
+        finishSwap();
+      });
+    }
+
+    var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var started = false;
+    if (document.startViewTransition && !reduceMotion) {
       try {
-        document.startViewTransition(function () { swapNow(); finishSwap(); });
-        fancy = true;
-      } catch (e) {}
+        document.startViewTransition(function () { return prepareAndSwap(); });
+        started = true;
+      } catch (e) { started = false; }
     }
-    if (!fancy) {
-      swapNow();
-      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        document.body.classList.remove('nsm-swap-fade');
-        void document.body.offsetWidth;
-        document.body.classList.add('nsm-swap-fade');
-      }
-      finishSwap();
+    if (!started) {
+      prepareAndSwap().then(function () {
+        if (!reduceMotion) {
+          document.body.classList.remove('nsm-swap-fade');
+          void document.body.offsetWidth;
+          document.body.classList.add('nsm-swap-fade');
+        }
+      });
     }
+  }
+
+  // Only these links are handled in-app; everything else (downloads, files,
+  // the JSON API, logout) must hit the server as a normal navigation.
+  function spaEligible(u) {
+    return u.origin === window.location.origin &&
+      u.pathname !== '/logout' &&
+      u.pathname !== '/download' &&
+      u.pathname !== '/NSM.exe' &&
+      u.pathname !== '/download-server' &&
+      u.pathname !== '/NSM-Server.zip' &&
+      u.pathname.indexOf('/api/') !== 0;
+  }
+
+  // ---- Hover prefetch: start fetching a page the moment its link is hovered,
+  // so the click itself renders instantly. Entries are single-use + short-lived.
+  var prefetchCache = {};
+  function nsmPrefetch(url) {
+    if (!url || prefetchCache[url]) return;
+    // Topic and profile GETs record real views on the server — never prefetch
+    // them, or hovering a link would silently inflate the counters.
+    try {
+      var pu = new URL(url, window.location.href);
+      if (/^\/forum\/t\//.test(pu.pathname) || /^\/u\//.test(pu.pathname)) return;
+    } catch (e) { return; }
+    var entry = { t: Date.now(), p: null };
+    entry.p = fetch(url, {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers: { 'X-NSM-SPA': '1' }
+    })
+      .then(function (res) {
+        var ct = (res.headers.get('content-type') || '').toLowerCase();
+        if (ct.indexOf('text/html') === -1) return null;
+        return res.text();
+      })
+      .catch(function () { return null; });
+    prefetchCache[url] = entry;
+    setTimeout(function () { if (prefetchCache[url] === entry) delete prefetchCache[url]; }, 20000);
   }
 
   function nsmNavigate(url, pushState) {
@@ -949,24 +1059,34 @@
       return;
     }
     spaInFlight = true;
-    var aborter = ('AbortController' in window) ? new AbortController() : null;
-    setTimeout(function () { if (aborter) aborter.abort(); }, 7000);
-    fetch(url, {
-      method: 'GET',
-      credentials: 'same-origin',
-      headers: { 'X-NSM-SPA': '1' },
-      signal: aborter ? aborter.signal : undefined
-    })
-      .then(function (res) {
-        var ct = (res.headers.get('content-type') || '').toLowerCase();
-        if (ct.indexOf('text/html') === -1) {
-          window.location.href = res.url || url;
-          return null;
-        }
-        return res.text().then(function (txt) {
-          return { text: txt, url: res.url || url };
-        });
+    var load;
+    var cached = prefetchCache[url];
+    delete prefetchCache[url];
+    if (cached && Date.now() - cached.t < 15000) {
+      load = cached.p.then(function (txt) {
+        return txt == null ? null : { text: txt, url: url };
+      });
+    } else {
+      var aborter = ('AbortController' in window) ? new AbortController() : null;
+      setTimeout(function () { if (aborter) aborter.abort(); }, 7000);
+      load = fetch(url, {
+        method: 'GET',
+        credentials: 'same-origin',
+        headers: { 'X-NSM-SPA': '1' },
+        signal: aborter ? aborter.signal : undefined
       })
+        .then(function (res) {
+          var ct = (res.headers.get('content-type') || '').toLowerCase();
+          if (ct.indexOf('text/html') === -1) {
+            window.location.href = res.url || url;
+            return null;
+          }
+          return res.text().then(function (txt) {
+            return { text: txt, url: res.url || url };
+          });
+        });
+    }
+    load
       .then(function (payload) {
         spaInFlight = false;
         if (!payload) return;
@@ -1277,7 +1397,7 @@
           if (rawHref && rawHref.charAt(0) !== '#' && rawHref.indexOf('javascript:') !== 0 && rawHref.indexOf('mailto:') !== 0 && rawHref.indexOf('fivem://') !== 0) {
             try {
               var linkUrl = new URL(rawHref, window.location.href);
-              if (linkUrl.origin === window.location.origin && linkUrl.pathname !== '/logout' && linkUrl.pathname !== '/download' && linkUrl.pathname !== '/NSM.exe' && linkUrl.pathname !== '/download-server' && linkUrl.pathname !== '/NSM-Server.zip' && linkUrl.pathname.indexOf('/api/') !== 0) {
+              if (spaEligible(linkUrl)) {
                 e.preventDefault();
                 nsmNavigate(linkUrl.href, true);
                 return;
@@ -1287,6 +1407,18 @@
         }
       }
     });
+
+    // Hover/intent prefetch for in-app links (click -> instant page)
+    document.addEventListener('mouseover', function (e) {
+      var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+      if (!a || a.hasAttribute('download') || a.hasAttribute('data-no-spa')) return;
+      try {
+        var u = new URL(a.getAttribute('href'), window.location.href);
+        if (!spaEligible(u)) return;
+        if (u.pathname === window.location.pathname && u.search === window.location.search) return;
+        nsmPrefetch(u.href);
+      } catch (err) {}
+    }, { passive: true });
 
     // Live polling every 8s to keep player/server/upvote counts fresh
     setInterval(function () {

@@ -7298,3 +7298,10 @@ img { max-width: 100%; }
 .drop-menu { display: none; }
 .has-drop:hover .drop-menu,
 .has-drop:focus-within .drop-menu { display: block; }
+
+/* ---- smooth in-app page swap (applies to every page bundle) ---- */
+@keyframes nsmFadeIn { from { opacity: .25; } to { opacity: 1; } }
+body.nsm-swap-fade { animation: nsmFadeIn .18s ease; }
+@keyframes nsmSwapIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+::view-transition-old(root) { animation: none; }
+::view-transition-new(root) { animation: nsmSwapIn .22s ease; }

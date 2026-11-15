@@ -13,6 +13,33 @@
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
   function qs(sel, root) { return (root || document).querySelector(sel); }
+
+  // window listeners registered by the current page instance; reinit() tears
+  // them down first so an in-app navigation cannot stack duplicates.
+  var cleanups = [];
+  function on(target, type, fn, opts) {
+    target.addEventListener(type, fn, opts);
+    cleanups.push(function () { target.removeEventListener(type, fn, opts); });
+  }
+
+  /* ---------------- Presence ("Seen") ---------------- */
+  function seenText(ms) {
+    if (!ms) return 'not yet';
+    var d = Date.now() - ms;
+    if (d < 60000) return 'now';
+    if (d < 3600000) return Math.floor(d / 60000) + 'm ago';
+    if (d < 86400000) return Math.floor(d / 3600000) + 'h ago';
+    if (d < 2592000000) return Math.floor(d / 86400000) + 'd ago';
+    return new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  }
+  function paintPresence(root) {
+    qsa('[data-last-seen]', root || document).forEach(function (el) {
+      var ms = parseInt(el.getAttribute('data-last-seen') || '0', 10);
+      var txt = el.querySelector('.nsm-presence-text') || el;
+      txt.textContent = seenText(ms);
+      if (el.classList) el.classList.toggle('is-online', !!ms && Date.now() - ms < 300000);
+    });
+  }
   function qsa(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
 
   /* ---------------- User card ---------------- */
@@ -68,13 +95,16 @@
             '<div class="uc-stat"><b>' + (st.topics || 0) + '</b><span>Topics</span></div>' +
             '<div class="uc-stat"><b>' + (st.likesReceived || 0) + '</b><span>Likes</span></div>' +
           '</div>' +
-          '<div class="uc-meta">Joined ' + esc(d.joinedStr || '') + ' &middot; ' + (d.memberForDays || 0) + ' days</div>' +
+          '<div class="uc-meta"><span class="nsm-presence' + (d.online ? ' is-online' : '') + '" data-last-seen="' + (d.lastSeen || 0) + '">' +
+            '<span class="nsm-presence-dot"></span><span class="nsm-presence-text">' + esc(d.lastSeenStr || 'now') + '</span></span>' +
+            ' &middot; joined ' + esc(d.joinedStr || '') + ' &middot; ' + (d.memberForDays || 0) + ' days</div>' +
           '<div class="uc-actions">' +
             '<a class="uc-primary" href="' + esc(d.profileURL) + '">View profile</a>' +
             '<a href="' + esc(d.profileURL) + '?tab=about">About</a>' +
           '</div>';
         document.body.appendChild(el);
         cardEl = el;
+        paintPresence(el);
 
         var r = anchor.getBoundingClientRect();
         var w = 320, h = el.offsetHeight;
@@ -173,8 +203,8 @@
     });
 
     paint();
-    window.addEventListener('scroll', paint, { passive: true });
-    window.addEventListener('resize', paint);
+    on(window, 'scroll', paint, { passive: true });
+    on(window, 'resize', paint);
     return true;
   }
 
@@ -204,7 +234,7 @@
       track.style.setProperty('--tp-pct', (p * 100) + '%');
     }
     paint();
-    window.addEventListener('scroll', paint, { passive: true });
+    on(window, 'scroll', paint, { passive: true });
     track.addEventListener('mousedown', function (e) {
       var r = track.getBoundingClientRect();
       var p = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
@@ -249,7 +279,7 @@
       if (seen > 0) localStorage.setItem(key, String(seen));
     };
     var tmr = null;
-    window.addEventListener('scroll', function () {
+    on(window, 'scroll', function () {
       if (tmr) return;
       tmr = setTimeout(function () { tmr = null; tick(); }, 400);
     }, { passive: true });
@@ -401,12 +431,17 @@
   }
 
   function reinit() {
+    for (var i = 0; i < cleanups.length; i++) { try { cleanups[i](); } catch (e) {} }
+    cleanups = [];
     closeCard();
     mountProgress();
     mountLeftOff();
     mountSummary();
     wireLikeForms();
     wireComposerShortcuts();
+    paintPresence();
+    var presenceTick = setInterval(function () { paintPresence(); }, 20000);
+    cleanups.push(function () { clearInterval(presenceTick); });
   }
 
   if (window.__nsmForumUX) {
