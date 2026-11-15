@@ -8,9 +8,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/v093f/style.css">
-  <link rel="stylesheet" href="/css/v093f/discourse-glass.css">
-  <link rel="stylesheet" href="/css/v093f/forum-festive.css">
+  <link rel="stylesheet" href="/css/v093g/style.css">
+  <link rel="stylesheet" href="/css/v093g/discourse-glass.css">
+  <link rel="stylesheet" href="/css/v093g/forum-festive.css">
+  <link rel="stylesheet" href="/css/v093g/forum-ux.css">
 </head>
 <body class="dc-ember-body navigation-categories">
   <!-- Discourse d-header (1:1 forum.cfx.re header) -->
@@ -376,7 +377,7 @@
               {{range .Topics}}
               <div class="latest-topic-list-item {{if .Pinned}}pinned{{end}}">
                 <div class="topic-poster">
-                  <a href="/u/{{.AuthorUsername}}" title="@{{.AuthorUsername}}">
+                  <a href="/u/{{.AuthorUsername}}" title="@{{.AuthorUsername}}" class="trigger-user-card">
                     <img alt="{{.AuthorUsername}}" width="45" height="45" src="{{.AuthorAvatar}}" class="avatar">
                   </a>
                 </div>
@@ -512,7 +513,8 @@
     }
     setInterval(pollForumRealtime, 2500);
   </script>
-  <script src="/js/v093f/main.js"></script>
-  <script src="/js/v093f/forum-festive.js"></script>
+  <script src="/js/v093g/main.js"></script>
+  <script src="/js/v093g/forum-ux.js"></script>
+  <script src="/js/v093g/forum-festive.js"></script>
 </body>
 </html>

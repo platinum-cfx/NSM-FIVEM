@@ -732,6 +732,7 @@ func buildMux() *http.ServeMux {
 	mux.HandleFunc("POST /api/auth/login", apiLogin)
 	mux.HandleFunc("POST /api/auth/register", apiRegister)
 	mux.HandleFunc("POST /api/auth/logout", apiLogout)
+	mux.HandleFunc("GET /api/forum/user-card/{username}", apiForumUserCard)
 	mux.HandleFunc("GET /api/servers/live", apiServersLive)
 	mux.HandleFunc("GET /api/keymaster/keys", apiKeymasterList)
 	mux.HandleFunc("POST /api/keymaster/issue", apiKeymasterIssue)

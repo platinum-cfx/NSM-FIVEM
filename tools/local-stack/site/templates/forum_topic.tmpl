@@ -8,9 +8,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/v093f/style.css">
-  <link rel="stylesheet" href="/css/v093f/discourse-glass.css">
-  <link rel="stylesheet" href="/css/v093f/forum-festive.css">
+  <link rel="stylesheet" href="/css/v093g/style.css">
+  <link rel="stylesheet" href="/css/v093g/discourse-glass.css">
+  <link rel="stylesheet" href="/css/v093g/forum-festive.css">
+  <link rel="stylesheet" href="/css/v093g/forum-ux.css">
 </head>
 <body class="dc-ember-body archetype-regular">
   <!-- Discourse d-header -->
@@ -183,7 +184,7 @@
                 <article class="boxed onscreen-post">
                   <div class="row">
                     <!-- Left Avatar Column -->
-                    <div class="topic-avatar">
+                    <div class="topic-avatar" data-quote="{{$p.Content}}">
                       <div class="main-avatar">
                         <a class="trigger-user-card" href="/u/{{$p.AuthorUsername}}">
                           <img alt="{{$p.AuthorUsername}}" width="45" height="45" src="{{$p.AuthorAvatar}}" class="avatar">
@@ -252,6 +253,10 @@
                               </form>
                               <button type="button" class="widget-button btn-flat share" onclick="navigator.clipboard&&navigator.clipboard.writeText(window.location.origin+'/forum/t/{{$.Topic.ID}}#post-{{$p.PostNumber}}')" title="Copy link to this post">
                                 <svg class="d-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                              </button>
+                              <button type="button" class="widget-button btn-flat post-action-quote" title="Quote this post in your reply">
+                                <svg class="d-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21c3 0 7-1 7-8V5c0-1.25-.75-2-2-2H4c-1.25 0-2 .75-2 2v6c0 1.25.75 2 2 2h1c0 3-1 4-2 4z"/><path d="M15 21c3 0 7-1 7-8V5c0-1.25-.75-2-2-2h-4c-1.25 0-2 .75-2 2v6c0 1.25.75 2 2 2h1c0 3-1 4-2 4z"/></svg>
+                                <span class="d-button-label">Quote</span>
                               </button>
                               <a href="#reply-control" class="widget-button btn-flat reply create" onclick="var ta=document.getElementById('reply-textarea');if(ta)ta.focus()">
                                 <svg class="d-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>
@@ -468,7 +473,8 @@
     }
     setInterval(pollTopicRealtime, 2500);
   </script>
-  <script src="/js/v093f/main.js"></script>
-  <script src="/js/v093f/forum-festive.js"></script>
+  <script src="/js/v093g/main.js"></script>
+  <script src="/js/v093g/forum-ux.js"></script>
+  <script src="/js/v093g/forum-festive.js"></script>
 </body>
 </html>
