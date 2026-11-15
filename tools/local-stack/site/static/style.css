@@ -7237,3 +7237,64 @@ img { max-width: 100%; }
      single-row on the smallest phones */
   .d-btn-pulse-pill { display: none !important; }
 }
+
+/* ==========================================================================
+   SELF-HOSTED MATERIAL ICONS + ZAPX-INDEPENDENT GUARDS
+   The icon font used to come only from fonts.googleapis.com: when that
+   request failed, every icon rendered its ligature TEXT ("expand_more"),
+   stretching the top bar into the broken layout users saw. The font is now
+   embedded with the site, icon spans are width-clipped so a failed glyph can
+   never resize anything, and the drawer/dropdown basics are guarded here so
+   the nav stays sane even if zapx.css ever fails to load (zapx.css loads
+   after this file and refines both).
+   ========================================================================== */
+@font-face {
+  font-family: 'Material Icons Outlined';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/img/material-icons-outlined.woff2") format('woff2');
+}
+.material-icons-outlined {
+  font-family: 'Material Icons Outlined';
+  font-weight: normal;
+  font-style: normal;
+  display: inline-block;
+  line-height: 1;
+  text-transform: none;
+  letter-spacing: normal;
+  word-wrap: normal;
+  white-space: nowrap;
+  direction: ltr;
+  -webkit-font-feature-settings: 'liga';
+  font-feature-settings: 'liga';
+  /* if the font is ever unavailable, the ligature label must never stretch
+     the layout — clip it to icon size instead */
+  max-width: 1.5em;
+  overflow: hidden;
+  vertical-align: middle;
+}
+.nav-drawer {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: min(320px, 86vw);
+  transform: translateX(-110%);
+  visibility: hidden;
+  z-index: 2000;
+}
+.nav-drawer.open { transform: translateX(0); visibility: visible; }
+.nav-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 8, 16, 0.55);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  z-index: 1999;
+}
+.nav-backdrop.open { opacity: 1; visibility: visible; pointer-events: auto; }
+.drop-menu { display: none; }
+.has-drop:hover .drop-menu,
+.has-drop:focus-within .drop-menu { display: block; }
