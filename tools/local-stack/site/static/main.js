@@ -1320,7 +1320,9 @@
 })();
 
 // ============================================================================
-// Forum sidebar toggle (three-line button) — desktop collapse + mobile drawer
+// Forum sidebar toggle (three-line button) — desktop collapse + mobile drawer.
+// The hidden state is persisted in localStorage so it survives navigation
+// (clicking announcements, a post, a category…) instead of popping back open.
 // ============================================================================
 function nsmToggleSidebar(btn) {
   var sb = document.getElementById('d-sidebar');
@@ -1331,12 +1333,35 @@ function nsmToggleSidebar(btn) {
     var open = sb.classList.toggle('mobile-open');
     if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
     if (open) sb.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    try { localStorage.setItem('nsm-sb-mobile', open ? '1' : '0'); } catch (e) {}
   } else {
     sb.classList.remove('mobile-open');
     var col = sb.classList.toggle('collapsed');
     if (btn) btn.setAttribute('aria-expanded', col ? 'false' : 'true');
+    try { localStorage.setItem('nsm-sb-collapsed', col ? '1' : '0'); } catch (e) {}
   }
 }
+
+// Restore the saved sidebar state on every page that has the forum sidebar
+// (forums, topics, profiles). Runs after the DOM is parsed (script at </body>).
+(function () {
+  'use strict';
+  var sb = document.getElementById('d-sidebar');
+  if (!sb) return;
+  try {
+    var mobile = window.matchMedia && window.matchMedia('(max-width: 980px)').matches;
+    var btn = document.querySelector('.btn-sidebar-toggle');
+    if (mobile) {
+      if (localStorage.getItem('nsm-sb-mobile') === '1') {
+        sb.classList.add('mobile-open');
+        if (btn) btn.setAttribute('aria-expanded', 'true');
+      }
+    } else if (localStorage.getItem('nsm-sb-collapsed') === '1') {
+      sb.classList.add('collapsed');
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+    }
+  } catch (e) {}
+})();
 
 // ============================================================================
 // Browser-tab title animation ("NSMultiplayer" -> "We Miss You!") — Forums and

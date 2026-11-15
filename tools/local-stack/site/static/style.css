@@ -7210,3 +7210,30 @@ table.topic-list td.topic-list-data { padding: 14px 10px; }
 
 /* images never push their containers wider than the viewport */
 img { max-width: 100%; }
+
+/* ==========================================================================
+   MOBILE: forum/profile header + nav fixes. The d-header pieces had NO
+   small-screen rules, so on phones the logo sub, six top links, search box
+   and five buttons forced horizontal scrolling ("mobile site is glitchy").
+   ========================================================================== */
+@media (max-width: 820px) {
+  .d-header-wrap { padding: 0 10px !important; gap: 10px !important; }
+  .d-header-left { gap: 10px !important; }
+  .d-top-links { display: none !important; }
+  .d-logo-sub { display: none !important; }
+  .d-header-username { display: none; }
+  .d-header-search input { width: 150px; padding: 0 8px 0 30px; font-size: 13px; }
+  .d-header-icons { gap: 8px !important; white-space: normal !important; }
+  .user-primary-navigation .nav-pills { flex-wrap: wrap; }
+}
+@media (max-width: 560px) {
+  .d-header-search input { width: 88px; transition: width .18s ease; }
+  .d-header-search input:focus { width: 200px; }
+  .d-header-icons .d-btn { padding: 0 8px !important; font-size: 12px; height: 30px; }
+  .d-btn-pulse-pill { padding: 0 6px !important; font-size: 11px !important; }
+}
+@media (max-width: 420px) {
+  /* the pulse pill is also on the profile tabs — drop it to keep the header
+     single-row on the smallest phones */
+  .d-btn-pulse-pill { display: none !important; }
+}
