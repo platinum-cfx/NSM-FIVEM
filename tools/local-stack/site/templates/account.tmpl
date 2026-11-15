@@ -34,7 +34,7 @@
           {{if .User.Location}}<span>&#128205; {{.User.Location}}</span>{{end}}
           {{if .User.DiscordTag}}<span>&#127918; Discord: {{.User.DiscordTag}}</span>{{end}}
           {{if .User.FavoriteServer}}<span>&#9889; Server: {{.User.FavoriteServer}}</span>{{end}}
-          {{if .User.Website}}<a href="{{.User.Website}}" target="_blank" rel="noopener">&#128279; {{.User.Website}}</a>{{end}}
+          {{if websiteURL .User.Website}}<a href="{{websiteURL .User.Website}}" target="_blank" rel="noopener">&#128279; {{.User.Website}}</a>{{end}}
         </div>
       </div>
     </div>

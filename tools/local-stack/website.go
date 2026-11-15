@@ -34,6 +34,34 @@ func cleanHostname(s string) string {
 	return s
 }
 
+// safeWebsiteURL normalizes a user-entered profile website for use as an
+// href. A bare host ("nsmultiplayer.com") used to render as a relative link
+// and navigated to a broken page; non-http(s) schemes (javascript:, data:,
+// ...) are dropped so the field can never inject a script URL.
+func safeWebsiteURL(s string) string {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return ""
+	}
+	low := strings.ToLower(s)
+	if strings.HasPrefix(low, "http://") || strings.HasPrefix(low, "https://") {
+		return s
+	}
+	if strings.HasPrefix(low, "//") || strings.HasPrefix(s, "/") || strings.HasPrefix(s, "#") ||
+		strings.ContainsAny(s, " \t\r\n<>\"'") {
+		return ""
+	}
+	// A scheme-like prefix ("javascript:alert", "data:text/html") is refused;
+	// a colon followed by digits is a host:port and stays allowed.
+	if i := strings.IndexByte(s, ':'); i >= 0 {
+		rest := s[i+1:]
+		if rest == "" || rest[0] < '0' || rest[0] > '9' {
+			return ""
+		}
+	}
+	return "https://" + s
+}
+
 // fmtCompact renders large counts the way the site shows them: 1100 -> "1.1k",
 // 2200 -> "2.2k", 1500000 -> "1.5m".
 func fmtCompact(n int64) string {
@@ -52,7 +80,8 @@ func initSite() {
 		loadForum()
 	}
 	tmpl = template.Must(template.New("").Funcs(template.FuncMap{
-		"kfmt":    fmtCompact,
+		"kfmt":       fmtCompact,
+		"websiteURL": safeWebsiteURL,
 		"slice1":  func(s string) string { if s == "" { return "?" }; r := []rune(s); return string(r[0]) },
 		"unixfmt": func(t int64) string {
 			if t <= 0 {
@@ -94,6 +123,11 @@ func renderPage(w http.ResponseWriter, r *http.Request, name string, data map[st
 	data["GoogleEnabled"] = googleEnabled()
 	data["Year"] = time.Now().Year()
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	// Pages are per-user and change with every deploy — a cached HTML copy
+	// served on link clicks hides new stylesheets (effects "need a reload"),
+	// and shared proxies must never reuse one user's page for another.
+	w.Header().Set("Cache-Control", "private, no-cache, must-revalidate")
+	w.Header().Set("Vary", "Cookie")
 	if err := tmpl.ExecuteTemplate(w, name, data); err != nil {
 		log.Printf("template %s: %v", name, err)
 	}
@@ -497,16 +531,30 @@ func apiServersLive(w http.ResponseWriter, r *http.Request) {
 
 // ---- router assembly (Go 1.22 patterns) ----
 
+// staticCache applies the caching policy for static assets: ?v= URLs are
+// content-versioned and cacheable for a year; bare URLs only briefly.
+func staticCache(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("v") != "" {
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		} else {
+			w.Header().Set("Cache-Control", "public, max-age=300")
+		}
+		h.ServeHTTP(w, r)
+	})
+}
+
 func buildMux() *http.ServeMux {
 	mux := http.NewServeMux()
 	registerUIRoutes(mux)
 
-	// static
+	// static — asset URLs carry ?v= cache-busting, so versioned requests can
+	// be cached hard while bare URLs stay short-lived
 	static, _ := fs.Sub(siteFS, "site/static")
-	mux.Handle("/css/", http.StripPrefix("/css/", http.FileServer(http.FS(static))))
-	mux.Handle("/js/", http.StripPrefix("/js/", http.FileServer(http.FS(static))))
-	mux.Handle("/img/", http.StripPrefix("/img/", http.FileServer(http.FS(static))))
-	mux.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.FS(static))))
+	mux.Handle("/css/", staticCache(http.StripPrefix("/css/", http.FileServer(http.FS(static)))))
+	mux.Handle("/js/", staticCache(http.StripPrefix("/js/", http.FileServer(http.FS(static)))))
+	mux.Handle("/img/", staticCache(http.StripPrefix("/img/", http.FileServer(http.FS(static)))))
+	mux.Handle("/static/", staticCache(http.StripPrefix("/static/", http.FileServer(http.FS(static)))))
 
 	// pages
 	mux.HandleFunc("GET /{$}", homePage)

@@ -1669,7 +1669,7 @@ func accountUpdateProfile(w http.ResponseWriter, r *http.Request) {
 		target.IsPartner = true
 	}
 	target.Location = location
-	target.Website = website
+	target.Website = safeWebsiteURL(website)
 	target.DiscordTag = discordTag
 	if github != "" || r.Form.Has("github") {
 		target.GitHub = github

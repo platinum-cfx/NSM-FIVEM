@@ -2643,3 +2643,61 @@ func TestCPUSamplingAndServerTimePayloads(t *testing.T) {
 		}
 	}
 }
+
+// TestSafeWebsiteURL guards the profile-website href fix: a bare host used to
+// render as a relative link (clicking "nsmultiplayer.com" landed on a broken
+// page), and non-http(s) schemes must never end up in an href at all.
+func TestSafeWebsiteURL(t *testing.T) {
+	cases := []struct{ in, want string }{
+		{"nsmultiplayer.com", "https://nsmultiplayer.com"},
+		{" nsmultiplayer.com ", "https://nsmultiplayer.com"},
+		{"example.com:8080/path", "https://example.com:8080/path"},
+		{"https://nsmultiplayer.com", "https://nsmultiplayer.com"},
+		{"http://nsmultiplayer.com", "http://nsmultiplayer.com"},
+		{"HTTPS://Example.com/X", "HTTPS://Example.com/X"},
+		{"javascript:alert(1)", ""},
+		{"data:text/html,x", ""},
+		{"ftp://host/x", ""},
+		{"//evil.example", ""},
+		{"/relative/path", ""},
+		{"#anchor", ""},
+		{"has space.com", ""},
+		{"quote\"break", ""},
+		{"", ""},
+	}
+	for _, c := range cases {
+		if got := safeWebsiteURL(c.in); got != c.want {
+			t.Errorf("safeWebsiteURL(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}
+
+// TestPagesAreNeverCachedOnNavigation: HTML must carry private+no-cache and
+// Vary: Cookie so link clicks never serve a stale page that hides new assets
+// ("effect only shows after a reload") and shared proxies never reuse pages;
+// ?v= static assets stay long-cacheable.
+func TestPagesAreNeverCachedOnNavigation(t *testing.T) {
+	h := setupTest(t)
+	w := request(h, "GET", "/forum", "")
+	if w.Code != 200 {
+		t.Fatalf("/forum status = %d", w.Code)
+	}
+	cc := w.Header().Get("Cache-Control")
+	if !strings.Contains(cc, "no-cache") || !strings.Contains(cc, "private") {
+		t.Fatalf("HTML Cache-Control = %q, want private + no-cache", cc)
+	}
+	if !strings.Contains(w.Header().Get("Vary"), "Cookie") {
+		t.Fatalf("Vary = %q, want Cookie", w.Header().Get("Vary"))
+	}
+	w2 := request(h, "GET", "/css/style.css?v=1", "")
+	if w2.Code != 200 {
+		t.Fatalf("style.css status = %d", w2.Code)
+	}
+	if !strings.Contains(w2.Header().Get("Cache-Control"), "immutable") {
+		t.Fatalf("versioned static Cache-Control = %q, want immutable", w2.Header().Get("Cache-Control"))
+	}
+	w3 := request(h, "GET", "/css/style.css", "")
+	if strings.Contains(w3.Header().Get("Cache-Control"), "immutable") {
+		t.Fatalf("unversioned static must not be immutable: %q", w3.Header().Get("Cache-Control"))
+	}
+}
