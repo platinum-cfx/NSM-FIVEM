@@ -5,10 +5,11 @@
 /* ---------------------------------------------------------------------------
    Festive background — the winter scene chosen for the forums
    (snowman + anime-style key art) with a dark navy veil for readability.
-   Forum pages only — other pages keep their own backgrounds.
+   All community/ember pages keep it exactly as before; only the standalone
+   site pages (homepage, hosting, …) keep their own backgrounds. Profiles are
+   excluded so every user's own theme background stays untouched.
    --------------------------------------------------------------------------- */
-body.navigation-categories,
-body.archetype-regular {
+body.dc-ember-body:not(.user-full-themed-page) {
   background-color: #0b1226 !important;
   background-image:
     linear-gradient(180deg, rgba(8, 14, 30, 0.62) 0%, rgba(8, 14, 30, 0.72) 45%, rgba(6, 10, 24, 0.86) 100%),
@@ -17,12 +18,6 @@ body.archetype-regular {
   background-position: center top, center top !important;
   background-attachment: fixed, fixed !important;
   background-repeat: no-repeat, no-repeat !important;
-}
-/* profiles/accounts: a warm christmas-tinted night instead of the art,
-   so every user's own theme colors keep shining through */
-body.user-summary-page,
-body.user-full-themed-page {
-  background-color: #0b1226 !important;
 }
 
 /* ---------------------------------------------------------------------------
@@ -142,8 +137,7 @@ body.dc-ember-body .d-topic-h1 a.fancy-title:hover {
 
 /* Small screens: keep the festive look but tone down the glow */
 @media (max-width: 980px) {
-  body.navigation-categories,
-  body.archetype-regular {
+  body.dc-ember-body:not(.user-full-themed-page) {
     background-attachment: scroll, scroll !important;
   }
   body.dc-ember-body .d-header::after {

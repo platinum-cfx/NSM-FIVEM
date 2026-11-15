@@ -2693,8 +2693,9 @@ func TestPagesAreNeverCachedOnNavigation(t *testing.T) {
 	if w2.Code != 200 {
 		t.Fatalf("style.css status = %d", w2.Code)
 	}
-	if !strings.Contains(w2.Header().Get("Cache-Control"), "immutable") {
-		t.Fatalf("versioned static Cache-Control = %q, want immutable", w2.Header().Get("Cache-Control"))
+	cc2 := w2.Header().Get("Cache-Control")
+	if !strings.Contains(cc2, "must-revalidate") || strings.Contains(cc2, "immutable") {
+		t.Fatalf("static Cache-Control = %q, want short-lived + must-revalidate (never immutable: path-keyed proxies pin stale CSS)", cc2)
 	}
 	w3 := request(h, "GET", "/css/style.css", "")
 	if strings.Contains(w3.Header().Get("Cache-Control"), "immutable") {

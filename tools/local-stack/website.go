@@ -531,15 +531,13 @@ func apiServersLive(w http.ResponseWriter, r *http.Request) {
 
 // ---- router assembly (Go 1.22 patterns) ----
 
-// staticCache applies the caching policy for static assets: ?v= URLs are
-// content-versioned and cacheable for a year; bare URLs only briefly.
+// staticCache applies the caching policy for static assets. Assets are only
+// cached briefly and must revalidate: intermediaries that key caches by path
+// (ignoring ?v=) previously pinned stale CSS for up to a year, which mixed
+// old and new stylesheets and made pages look "messed up".
 func staticCache(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Query().Get("v") != "" {
-			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
-		} else {
-			w.Header().Set("Cache-Control", "public, max-age=300")
-		}
+		w.Header().Set("Cache-Control", "public, max-age=300, must-revalidate")
 		h.ServeHTTP(w, r)
 	})
 }
