@@ -2,8 +2,8 @@ package main
 
 // Real transactional email for NSM (verification codes, support replies).
 //
-// Configuration is read from environment variables on the server that runs
-// NSM-Masterlist.exe — credentials are NEVER stored in files:
+// Configuration is read from the environment, or from mail_auth.json saved by
+// the owner at /admin/mail (environment wins):
 //
 //	NSM_SMTP_HOST  SMTP server hostname (e.g. smtp.zohomail.com) — unset = no delivery
 //	NSM_SMTP_PORT  SMTP port (587 = STARTTLS, 465 = implicit TLS; default 587)
@@ -24,7 +24,14 @@ import (
 	"os"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
+)
+
+var (
+	mailCfgMu    sync.Mutex
+	mailCfgCache smtpSettings
+	mailCfgValid bool
 )
 
 var emailFormatRe = regexp.MustCompile(`^[^@\s]+@[^@\s]+\.[^@\s]+$`)
@@ -43,26 +50,76 @@ func mailFrom() string {
 	if v := strings.TrimSpace(os.Getenv("NSM_MAIL_FROM")); v != "" {
 		return v
 	}
+	if v := strings.TrimSpace(mailCfg().From); v != "" {
+		return v
+	}
 	return "support@nsmultiplayer.com"
 }
 
 func smtpConfigured() bool {
-	return strings.TrimSpace(os.Getenv("NSM_SMTP_HOST")) != ""
+	return strings.TrimSpace(mailCfg().Host) != ""
+}
+
+// smtpSettings is the resolved SMTP configuration used by sendMail.
+type smtpSettings struct {
+	Host, Port, User, Pass, From, Source string
+}
+
+// mailCfg resolves SMTP settings: environment variables first, then the
+// credentials saved from /admin/mail. The environment is read on every call
+// (so it can be set without a restart); only the saved file is cached, and
+// resetMailCfg() invalidates that cache.
+func mailCfg() smtpSettings {
+	var c smtpSettings
+	c.Host = strings.TrimSpace(os.Getenv("NSM_SMTP_HOST"))
+	c.Port = strings.TrimSpace(os.Getenv("NSM_SMTP_PORT"))
+	c.User = os.Getenv("NSM_SMTP_USER")
+	c.Pass = os.Getenv("NSM_SMTP_PASS")
+	c.From = strings.TrimSpace(os.Getenv("NSM_MAIL_FROM"))
+	if c.Host != "" {
+		c.Source = "environment"
+	} else {
+		mailCfgMu.Lock()
+		if mailCfgValid {
+			c = mailCfgCache
+			mailCfgMu.Unlock()
+			return c
+		}
+		mailCfgMu.Unlock()
+		if st, ok := mailStoreRead(); ok {
+			c.Host, c.Port, c.User, c.Pass, c.From = st.Host, st.Port, st.User, st.Pass, st.From
+			c.Source = mailStoreFile
+		}
+		mailCfgMu.Lock()
+		mailCfgCache, mailCfgValid = c, true
+		mailCfgMu.Unlock()
+	}
+	if c.Port == "" {
+		c.Port = "587"
+	}
+	if c.From == "" {
+		c.From = "support@nsmultiplayer.com"
+	}
+	return c
+}
+
+func resetMailCfg() {
+	mailCfgMu.Lock()
+	mailCfgValid = false
+	mailCfgMu.Unlock()
 }
 
 // sendMail delivers one plain-text message through the configured SMTP relay.
 // It fails loudly and returns the real error — success is never faked.
 func sendMail(to, subject, body string) error {
-	host := strings.TrimSpace(os.Getenv("NSM_SMTP_HOST"))
+	cfg := mailCfg()
+	host := cfg.Host
 	if host == "" {
-		return fmt.Errorf("email delivery is not configured (NSM_SMTP_HOST is unset)")
+		return fmt.Errorf("email delivery is not configured — add your SMTP details at /admin/mail")
 	}
-	port := strings.TrimSpace(os.Getenv("NSM_SMTP_PORT"))
-	if port == "" {
-		port = "587"
-	}
-	user := os.Getenv("NSM_SMTP_USER")
-	pass := os.Getenv("NSM_SMTP_PASS")
+	port := cfg.Port
+	user := cfg.User
+	pass := cfg.Pass
 	from := mailFrom()
 
 	addr := net.JoinHostPort(host, port)

@@ -626,6 +626,7 @@ func buildMux() *http.ServeMux {
 	mux.HandleFunc("GET /account", accountPage)
 	mux.HandleFunc("GET /verify-email", verifyEmailPage)
 	mux.HandleFunc("POST /account/verify-email", accountVerifyEmail)
+	mux.HandleFunc("POST /account/verify-email/resend", accountResendVerifyEmail)
 	mux.HandleFunc("POST /account/resend-verify", accountResendVerifyEmail)
 	mux.HandleFunc("POST /account/2fa", accountConfigure2FA)
 	mux.HandleFunc("POST /account/friends", accountFriendAction)
@@ -722,6 +723,8 @@ func buildMux() *http.ServeMux {
 	mux.HandleFunc("/l/api/validate/discourse", serveValidateDiscourse)
 
 	// staff admin
+	mux.HandleFunc("GET /admin/mail", adminMailPage)
+	mux.HandleFunc("POST /admin/mail", adminMailPage)
 	mux.HandleFunc("GET /admin/google", adminGooglePage)
 	mux.HandleFunc("POST /admin/google", adminGooglePage)
 	mux.HandleFunc("GET /admin/users", adminUsersPage)

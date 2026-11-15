@@ -1258,6 +1258,7 @@ func verifyEmailPage(w http.ResponseWriter, r *http.Request) {
 		"Msg":        msg,
 		"Error":      errMsg,
 		"IsLoopback": isLoopbackClient(r),
+		"MailReady":  smtpConfigured(),
 	})
 }
 
@@ -3245,6 +3246,7 @@ func adminUsersPage(w http.ResponseWriter, r *http.Request) {
 		"OpenTickets": openTickets,
 		"Msg":         r.URL.Query().Get("msg"),
 		"Error":       r.URL.Query().Get("error"),
+		"MailConfigured": smtpConfigured(),
 		"Page":        "/admin/users",
 	})
 }

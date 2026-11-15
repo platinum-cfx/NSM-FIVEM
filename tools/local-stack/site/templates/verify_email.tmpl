@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Verify Your Email - AFX Portal</title>
   <link rel="icon" type="image/png" href="/img/afx-icon.png">
-  <link rel="stylesheet" href="/css/v093i/style.css">
+  <link rel="stylesheet" href="/css/v093j/style.css">
 </head>
 <body class="afx-portal-auth-body">
   <div class="afx-portal-topbar">
@@ -50,19 +50,33 @@
         </p>
 
         {{if .User.EmailVerifyCode}}
-        <div style="margin-bottom:16px;padding:12px 14px;border-radius:8px;background:rgba(47,123,255,0.14);border:1px solid rgba(47,123,255,0.4);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+        {{if .MailReady}}
+        <div style="margin-bottom:16px;padding:12px 16px;border-radius:8px;background:rgba(47,123,255,0.12);border:1px solid rgba(47,123,255,0.35);font-size:0.9rem;line-height:1.55">
+          We sent a 6-digit code to <strong>{{.User.Email}}</strong>. Check that inbox (and the spam folder once) and enter the code below.
+          <span style="display:block;margin-top:6px;font-size:0.82rem" class="muted">Didn't get it? Use &ldquo;Resend Verification Code&rdquo; at the bottom.</span>
+        </div>
+        {{else}}
+        <div style="margin-bottom:16px;padding:12px 16px;border-radius:8px;background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,0.42);font-size:0.9rem;line-height:1.55">
+          <strong>Email delivery is not set up on this server yet</strong>, so the code could not be sent to <strong>{{.User.Email}}</strong>.
+          Contact <a href="/support">AFX Support</a> and an admin can verify your account manually.
+        </div>
+        {{end}}
+        {{if .IsLoopback}}
+        <div style="margin-bottom:16px;padding:12px 14px;border-radius:8px;background:rgba(240,192,96,0.12);border:1px solid rgba(240,192,96,0.4);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
           <div>
             <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#5eead4">Verification Dispatch ({{.User.Email}})</div>
             <div class="muted" style="font-size:0.8rem;margin-top:2px">Your 6-digit AFX Email Verification Code:</div>
           </div>
           <code style="font-size:1.3rem;font-weight:800;letter-spacing:0.22em;padding:5px 12px;border-radius:6px;background:rgba(15,23,42,0.92);color:#fff;border:1px solid rgba(94,234,212,0.5)">{{.User.EmailVerifyCode}}</code>
         </div>
+        <div class="muted" style="margin:-6px 0 16px;font-size:0.78rem">Local development only — this code is never shown to visitors on the public site.</div>
+        {{end}}
         {{end}}
 
         <form method="post" action="/account/verify-email" class="form">
           <input type="hidden" name="next" value="{{.Next}}">
           <label>6-Digit Verification Code
-            <input type="text" name="code" class="inp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autofocus value="{{.User.EmailVerifyCode}}" placeholder="000000" style="font-size:1.35rem;letter-spacing:0.32em;text-align:center;font-weight:800">
+            <input type="text" name="code" class="inp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autofocus value="{{if .IsLoopback}}{{.User.EmailVerifyCode}}{{end}}" placeholder="000000" style="font-size:1.35rem;letter-spacing:0.32em;text-align:center;font-weight:800">
           </label>
           <button type="submit" class="btn btn-primary btn-block" style="padding:12px 18px;font-size:0.95rem">Verify Email Address</button>
         </form>
@@ -83,6 +97,6 @@
       {{end}}
     </div>
   </main>
-  <script src="/js/v093i/main.js"></script>
+  <script src="/js/v093j/main.js"></script>
 </body>
 </html>
