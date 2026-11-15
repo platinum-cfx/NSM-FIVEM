@@ -195,3 +195,7 @@ privates_config.lua
 *.pyc
 
 /vendor/libuv/bin/libuv.*
+# Google OAuth credentials — never commit these
+google_oauth.txt
+google_client_secret.json
+client_secret_*.json

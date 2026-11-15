@@ -1,14 +1,22 @@
 package main
 
-// Google "Sign in with Google" for NSM. Credentials live ONLY in the server
-// environment — never in files:
+// Google "Sign in with Google" for NSM.
 //
-//	NSM_GOOGLE_CLIENT_ID      OAuth client id (unset = feature hidden & disabled)
+// Credentials are read from the environment OR from a file next to the
+// executable — whichever the operator prefers. Environment wins.
+//
+//	NSM_GOOGLE_CLIENT_ID      OAuth client id
 //	NSM_GOOGLE_CLIENT_SECRET  OAuth client secret
 //	NSM_PUBLIC_URL            public base URL for the OAuth callback
 //	                            (default https://nsmultiplayer.com)
 //	NSM_GOOGLE_TOKEN_URL / NSM_GOOGLE_USERINFO_URL
 //	                        optional overrides (used by tests)
+//
+// File options, checked in the exe folder first and then the working folder:
+//
+//	google_oauth.txt        line 1 = client id, line 2 = client secret
+//	google_client_secret.json   the JSON Google gives you to download
+//	client_secret_*.json    same file, exactly as Google names it
 //
 // When Google is not configured the endpoints answer with a plain 503 and the
 // buttons are hidden — success is never faked.
@@ -23,13 +31,156 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 )
 
+var (
+	googleCredMu     sync.Mutex
+	googleResolved   bool
+	googleRescanAt   time.Time
+	googleLoggedOff  bool
+	googleClientID   string
+	googleClientSec  string
+	googleCredSource string
+)
+
+// googleCredFilePaths lists where an operator may drop the downloaded
+// credential file, in priority order. The exe folder comes first because that
+// is where NSM-Masterlist.exe is started from on the server.
+func googleCredFilePaths() []string {
+	var dirs []string
+	seenDir := map[string]bool{}
+	add := func(d string) {
+		if d != "" && !seenDir[d] {
+			seenDir[d] = true
+			dirs = append(dirs, d)
+		}
+	}
+	if exe, err := os.Executable(); err == nil {
+		add(filepath.Dir(exe))
+	}
+	if wd, err := os.Getwd(); err == nil {
+		add(wd)
+	}
+	var out []string
+	seen := map[string]bool{}
+	push := func(p string) {
+		if !seen[p] {
+			seen[p] = true
+			out = append(out, p)
+		}
+	}
+	for _, d := range dirs {
+		push(filepath.Join(d, "google_oauth.txt"))
+		push(filepath.Join(d, "google_client_secret.json"))
+	}
+	for _, d := range dirs {
+		if matches, err := filepath.Glob(filepath.Join(d, "client_secret_*.json")); err == nil {
+			for _, m := range matches {
+				push(m)
+			}
+		}
+	}
+	return out
+}
+
+// parseGoogleCredFile understands both the two-line text file and Google's
+// own JSON download ({"web": {"client_id": ..., "client_secret": ...}}).
+func parseGoogleCredFile(path string) (id, secret string, ok bool) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return "", "", false
+	}
+	body := string(b)
+	if strings.HasSuffix(strings.ToLower(path), ".json") {
+		var doc struct {
+			Web *struct {
+				ClientID     string `json:"client_id"`
+				ClientSecret string `json:"client_secret"`
+			} `json:"web"`
+			Installed *struct {
+				ClientID     string `json:"client_id"`
+				ClientSecret string `json:"client_secret"`
+			} `json:"installed"`
+		}
+		if json.Unmarshal(b, &doc) == nil {
+			if doc.Web != nil && doc.Web.ClientID != "" && doc.Web.ClientSecret != "" {
+				return strings.TrimSpace(doc.Web.ClientID), strings.TrimSpace(doc.Web.ClientSecret), true
+			}
+			if doc.Installed != nil && doc.Installed.ClientID != "" && doc.Installed.ClientSecret != "" {
+				return strings.TrimSpace(doc.Installed.ClientID), strings.TrimSpace(doc.Installed.ClientSecret), true
+			}
+		}
+	}
+	// plain text: first non-empty line = id, second = secret
+	var lines []string
+	for _, ln := range strings.Split(strings.ReplaceAll(body, "\r\n", "\n"), "\n") {
+		ln = strings.TrimSpace(ln)
+		if ln != "" && !strings.HasPrefix(ln, "#") {
+			lines = append(lines, ln)
+		}
+	}
+	if len(lines) >= 2 {
+		return lines[0], lines[1], true
+	}
+	return "", "", false
+}
+
+// resolveGoogleCreds loads the OAuth client from the environment or the
+// credential file. Once configured the values are kept; while unconfigured it
+// re-scans (at most every few seconds) so an operator can drop the JSON next to
+// the exe and see the button appear without restarting. The secret is never
+// written to the log.
+func resolveGoogleCreds() {
+	googleCredMu.Lock()
+	defer googleCredMu.Unlock()
+	if googleResolved && googleClientID != "" {
+		return
+	}
+	// Environment first: two cheap reads, so a value set at any point is picked
+	// up immediately.
+	if id := strings.TrimSpace(os.Getenv("NSM_GOOGLE_CLIENT_ID")); id != "" {
+		if sec := strings.TrimSpace(os.Getenv("NSM_GOOGLE_CLIENT_SECRET")); sec != "" {
+			googleClientID, googleClientSec, googleCredSource = id, sec, "environment"
+			googleResolved = true
+			log.Printf("[google-auth] configured from environment (client %s)", shortClientID(id))
+			return
+		}
+	}
+	// File scan hits the disk, so throttle it while unconfigured.
+	if !googleRescanAt.IsZero() && time.Since(googleRescanAt) < 5*time.Second {
+		return
+	}
+	googleRescanAt = time.Now()
+	for _, p := range googleCredFilePaths() {
+		if id, sec, ok := parseGoogleCredFile(p); ok {
+			googleClientID, googleClientSec, googleCredSource = id, sec, p
+			googleResolved = true
+			log.Printf("[google-auth] configured from %s (client %s)", p, shortClientID(id))
+			return
+		}
+	}
+	googleClientID, googleClientSec, googleCredSource = "", "", ""
+	googleResolved = true
+	if !googleLoggedOff {
+		googleLoggedOff = true
+		log.Printf("[google-auth] not configured — set NSM_GOOGLE_CLIENT_ID/SECRET or drop google_client_secret.json next to the exe; Google buttons stay hidden")
+	}
+}
+
+func shortClientID(id string) string {
+	if len(id) <= 14 {
+		return id
+	}
+	return id[:10] + "…" + id[len(id)-16:]
+}
+
 func googleEnabled() bool {
-	return strings.TrimSpace(os.Getenv("NSM_GOOGLE_CLIENT_ID")) != "" &&
-		strings.TrimSpace(os.Getenv("NSM_GOOGLE_CLIENT_SECRET")) != ""
+	resolveGoogleCreds()
+	return googleClientID != "" && googleClientSec != ""
 }
 
 func publicBaseURL() string {
@@ -61,14 +212,14 @@ func randomHex(n int) string {
 
 func googleAuthStart(w http.ResponseWriter, r *http.Request) {
 	if !googleEnabled() {
-		http.Error(w, "Google Sign-In is not configured on this server. Set NSM_GOOGLE_CLIENT_ID and NSM_GOOGLE_CLIENT_SECRET to enable it.", http.StatusServiceUnavailable)
+		http.Error(w, "Google Sign-In is not configured on this server. Set NSM_GOOGLE_CLIENT_ID and NSM_GOOGLE_CLIENT_SECRET, or place google_client_secret.json next to NSM-Masterlist.exe.", http.StatusServiceUnavailable)
 		return
 	}
 	state := randomHex(16)
 	http.SetCookie(w, &http.Cookie{Name: "nsm_g_state", Value: state, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: 600})
 	next := r.URL.Query().Get("next")
 	q := url.Values{
-		"client_id":     {os.Getenv("NSM_GOOGLE_CLIENT_ID")},
+		"client_id":     {googleClientID},
 		"redirect_uri":  {publicBaseURL() + "/auth/google/callback"},
 		"response_type": {"code"},
 		"scope":         {"openid email profile"},
@@ -111,8 +262,8 @@ func googleAuthCallback(w http.ResponseWriter, r *http.Request) {
 	// Exchange the authorization code for tokens.
 	form := url.Values{
 		"code":          {code},
-		"client_id":     {os.Getenv("NSM_GOOGLE_CLIENT_ID")},
-		"client_secret": {os.Getenv("NSM_GOOGLE_CLIENT_SECRET")},
+		"client_id":     {googleClientID},
+		"client_secret": {googleClientSec},
 		"redirect_uri":  {publicBaseURL() + "/auth/google/callback"},
 		"grant_type":    {"authorization_code"},
 	}
