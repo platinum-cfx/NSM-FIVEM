@@ -190,15 +190,22 @@ func hostMgr() *hostingManager {
 		m.normalizeLocked()
 		_ = os.MkdirAll(m.root, 0o755)
 		for _, s := range m.st.Servers {
+			// heal config drift (endpoint ports, sv_lan, onesync, key) so
+			// servers created by older builds boot with working settings
+			m.healCfg(s)
 			if s.FTPPort > 0 {
 				m.startFTP(s)
 			}
 			if s.Status == hostOnline || s.Status == hostStarting {
+				m.mu.Lock()
 				s.Status = hostOffline
 				m.logNL(s, "[system] panel restarted — server is offline, press Start")
+				m.mu.Unlock()
 			}
 		}
+		m.mu.Lock()
 		m.saveLocked()
+		m.mu.Unlock()
 	})
 	return hostMgrV
 }
@@ -668,8 +675,8 @@ func (m *hostingManager) deploy(u *User, name, region, reqHost string) (*HostedS
 	m.logNL(s, fmt.Sprintf("[system] ports reserved: game %d (TCP+UDP), files %d-%d, extra %v", s.GameUDPPort, s.FTPPort, s.PassivePort, s.ExtraPorts))
 	m.logNL(s, "[system] status: pending")
 	m.saveLocked()
-	m.startFTP(s)
 	m.mu.Unlock()
+	m.startFTP(s)
 
 	// ---- Phase B: install the official server files (slow, no lock held) ----
 	if err := m.install(s); err != nil {
@@ -749,6 +756,12 @@ func (m *hostingManager) healCfg(s *HostedServer) {
 	if !strings.Contains(text, "sv_lan") {
 		add += "\n# added by the NSM Hosting panel: accept players without stock auth tickets\nsv_lan 1\n"
 	}
+	// Without OneSync the client's legacy host handshake refuses the second
+	// joiner ("Could not connect to session provider."). Keep every existing
+	// server joinable by 2+ players; respect any onesync choice already made.
+	if !regexp.MustCompile(`(?m)^\s*set\s+onesync\b`).MatchString(text) {
+		add += "\n# added by the NSM Hosting panel: OneSync keeps 2+ player sessions joinable\nset onesync on\n"
+	}
 	if s.KeyRaw != "" && !strings.Contains(text, "sv_nsmServerKey \""+s.KeyRaw+"\"") {
 		add += "sets sv_nsmServerKey \"" + s.KeyRaw + "\"\n"
 	}
@@ -756,7 +769,7 @@ func (m *hostingManager) healCfg(s *HostedServer) {
 		return
 	}
 	if err := os.WriteFile(p, []byte(text+add), 0o600); err == nil {
-		m.appendLog(s, "[system] server.cfg updated with connection settings (sv_lan / server key)")
+		m.appendLog(s, "[system] server.cfg updated with connection settings (sv_lan / onesync / server key)")
 	}
 }
 
@@ -884,6 +897,11 @@ func (m *hostingManager) generateCfg(s *HostedServer, instDir string) string {
 	// ticketless and the server impl keeps internet play working in lan mode.
 	// Without it players are rejected with "No authentication ticket was specified".
 	b.WriteString("sv_lan 1\n")
+	// OneSync is required for reliable multiplayer sessions. Without it the
+	// client falls back to the legacy peer-host handshake and the second
+	// joiner is refused with "Could not connect to session provider." —
+	// one player at a time. Framework blocks may set it again; harmless.
+	b.WriteString("set onesync on\n")
 	if s.KeyRaw != "" {
 		fmt.Fprintf(&b, "sets sv_nsmServerKey %q\n", s.KeyRaw)
 	} else {
@@ -1984,12 +2002,17 @@ func ftpHostOf(s *HostedServer) string {
 	return serverHostIP()
 }
 
-// startFTP brings up the FileZilla endpoint for an instance. Callers hold
-// m.mu (same convention as logNL).
+// startFTP brings up the FileZilla endpoint for an instance. Self-locking:
+// callers must NOT hold m.mu — the listener goroutines start accepting and
+// log back into the manager before this returns, so the state writes here
+// must be serialized the same way appendLog does.
 func (m *hostingManager) startFTP(s *HostedServer) {
+	m.mu.Lock()
 	if _, ok := m.ftp[s.ID]; ok || s.FTPPort <= 0 {
+		m.mu.Unlock()
 		return
 	}
+	m.mu.Unlock()
 	sid := s.ID
 	fs, err := startFTPServer(s.FTPPort, s.PassivePort, func() (string, string) {
 		m.mu.Lock()
@@ -2006,11 +2029,13 @@ func (m *hostingManager) startFTP(s *HostedServer) {
 		m.appendLog(s, msg)
 	})
 	if err != nil {
-		m.logNL(s, "[warn] files endpoint failed to start: "+err.Error())
+		m.appendLog(s, "[warn] files endpoint failed to start: "+err.Error())
 		return
 	}
+	m.mu.Lock()
 	m.ftp[s.ID] = fs
-	m.logNL(s, fmt.Sprintf("FileZilla: ftp://%s:%d (user %s) — full address on the Files tab", ftpHostOf(s), s.FTPPort, s.FTPUser))
+	m.mu.Unlock()
+	m.appendLog(s, fmt.Sprintf("FileZilla: ftp://%s:%d (user %s) — full address on the Files tab", ftpHostOf(s), s.FTPPort, s.FTPUser))
 }
 
 // ---------------------------------------------------------------------------

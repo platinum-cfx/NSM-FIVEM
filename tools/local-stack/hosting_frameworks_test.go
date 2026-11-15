@@ -391,3 +391,61 @@ func TestGenerateCfgPreservesFrameworkBlock(t *testing.T) {
 		t.Fatalf("block must be complete and uncorrupted:\n%s", cfg)
 	}
 }
+
+// TestGenerateCfgEnablesOnesync guards the multi-player fix: without
+// `set onesync on` the client's legacy host handshake refuses the second
+// joiner ("Could not connect to session provider." — one player at a time).
+func TestGenerateCfgEnablesOnesync(t *testing.T) {
+	h := setupTest(t)
+	_ = h
+	resetHostMgr(t)
+	m := hostMgr()
+	m.mu.Lock()
+	s := &HostedServer{ID: "hcfg1sync", Owner: 702, OwnerName: "osu", Name: "onesync-city", CreatedAt: time.Now().Unix(), Status: hostOffline}
+	root := m.serverRoot(s)
+	_ = os.MkdirAll(root, 0o755)
+	m.st.Servers = append(m.st.Servers, s)
+	m.mu.Unlock()
+	cfg := m.generateCfg(s, root)
+	if !strings.Contains(cfg, "set onesync on") {
+		t.Fatalf("generated server.cfg must enable OneSync:\n%s", cfg)
+	}
+}
+
+// TestHealCfgOnesync covers existing servers created before the fix: healCfg
+// must append `set onesync on` exactly once and must respect any explicit
+// onesync choice already present in the config.
+func TestHealCfgOnesync(t *testing.T) {
+	h := setupTest(t)
+	_ = h
+	resetHostMgr(t)
+	m := hostMgr()
+	m.mu.Lock()
+	s := &HostedServer{ID: "hcfg1heal", Owner: 703, OwnerName: "ohu", Name: "heal-city", CreatedAt: time.Now().Unix(), Status: hostOffline}
+	root := m.serverRoot(s)
+	_ = os.MkdirAll(root, 0o755)
+	m.st.Servers = append(m.st.Servers, s)
+	m.mu.Unlock()
+	p := filepath.Join(root, "server.cfg")
+	_ = os.WriteFile(p, []byte("# old server\nsv_lan 1\n"), 0o644)
+
+	m.healCfg(s)
+	b1, _ := os.ReadFile(p)
+	if strings.Count(string(b1), "set onesync on") != 1 {
+		t.Fatalf("healCfg must add exactly one onesync line:\n%s", b1)
+	}
+
+	m.healCfg(s)
+	b2, _ := os.ReadFile(p)
+	if strings.Count(string(b2), "set onesync on") != 1 {
+		t.Fatalf("healCfg must be idempotent (no duplicate onesync lines):\n%s", b2)
+	}
+
+	// an explicit onesync choice (any mode) must be respected
+	_ = os.WriteFile(p, []byte("# user cfg\nset onesync legacy\n"), 0o644)
+	m.healCfg(s)
+	b3, _ := os.ReadFile(p)
+	if strings.Contains(string(b3), "set onesync on") {
+		t.Fatalf("healCfg must not override an existing onesync setting:\n%s", b3)
+	}
+}
