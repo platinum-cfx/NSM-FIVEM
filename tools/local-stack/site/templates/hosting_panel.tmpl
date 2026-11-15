@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300..900;1,300..900&family=JetBrains+Mono:wght@400;500;700&family=Material+Icons+Outlined&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/style.css?v=090d">
+  <link rel="stylesheet" href="/css/style.css?v=091d">
   <link rel="stylesheet" href="/css/zapx.css?v=12">
   <link rel="stylesheet" href="/css/panel.css?v=5">
 </head>
@@ -148,7 +148,7 @@ function supFilter(f){
   });
 }
 </script>
-<script src="/js/main.js?v=079a"></script></body></html>
+<script src="/js/main.js?v=080a"></script></body></html>
 {{end}}
 
 {{define "panel-rail"}}
@@ -465,9 +465,10 @@ pnlCardPoll();
             </div>
           </div>
           <div class="pnl-panel">
-            <h3>Server access</h3><p class="hint">Your credentials — the password is hidden until you reveal it.</p>
+            <h3>Server access</h3><p class="hint">Your FileZilla credentials — the password is hidden until you reveal it.</p>
             <div class="pnl-kv">
-              <div class="r"><span class="k">Port</span><span class="v">{{$s.GameTCPPort}}</span></div>
+              <div class="r"><span class="k">FTP address</span><span class="v">{{.FTPHost}}:{{$s.FTPPort}}</span></div>
+              <div class="r"><span class="k">Game port</span><span class="v">{{$s.GameTCPPort}}</span></div>
               <div class="r"><span class="k">Username</span><span class="v">{{$s.FTPUser}}</span></div>
               <div class="r"><span class="k">Password</span><span class="v"><span id="ftp-pass" data-pass="{{$s.FTPPass}}">••••••••••</span>
                 <button class="pnl-lock" onclick="pnlShowPass(this)" title="Show">&#128065;</button>
@@ -534,10 +535,11 @@ pnlCardPoll();
 
           {{if eq $tab "access"}}
           <div class="pnl-panel">
-            <h3>Server access</h3><p class="hint">Share these with your community's developers — the password is yours to change at any time.</p>
+            <h3>Server access</h3><p class="hint">Share these with your community's developers — the password is yours to change at any time. FTP connects to the IP on the FTP port; the game joins on the game port.</p>
             <div class="pnl-kv" style="margin-bottom:16px">
               <div class="r"><span class="k">IP</span><span class="v">{{.Host}}</span></div>
-              <div class="r"><span class="k">Port</span><span class="v">{{$s.GameTCPPort}}</span></div>
+              <div class="r"><span class="k">FTP port</span><span class="v">{{$s.FTPPort}}</span></div>
+              <div class="r"><span class="k">Game port</span><span class="v">{{$s.GameTCPPort}}</span></div>
               <div class="r"><span class="k">Username</span><span class="v">{{$s.FTPUser}}</span></div>
               <div class="r"><span class="k">Password</span><span class="v"><span id="ftp-pass2" data-pass="{{$s.FTPPass}}">••••••••••</span>
                 <button class="pnl-lock" onclick="pnlShowPass2(this)">&#128065; show password</button></span></div>

@@ -174,6 +174,11 @@ func (fs *ftpServer) handle(c net.Conn) {
 		_ = c.Close()
 	}()
 	_ = c.SetDeadline(time.Now().Add(10 * time.Minute))
+	if fc.fs.logf != nil {
+		// log reachability so "FTP didn't work" can be diagnosed from the
+		// console tab: this line proves the control port accepted a client
+		fc.fs.logf("files: connection from " + c.RemoteAddr().String())
+	}
 	fc.reply("220 NSM Hosting FTP ready")
 	for {
 		_ = c.SetDeadline(time.Now().Add(10 * time.Minute))
