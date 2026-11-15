@@ -798,6 +798,26 @@ func newSession(userID int64) string {
 	return tok
 }
 
+// unreadNotificationCount returns how many unread notifications the user has.
+// Used for the red dot on the logo and the badge on the bell icon.
+func unreadNotificationCount(u *User) int {
+	if u == nil {
+		return 0
+	}
+	accMu.Lock()
+	defer accMu.Unlock()
+	if acc == nil {
+		return 0
+	}
+	n := 0
+	for _, notif := range acc.Notifications {
+		if notif.Unread && (notif.UserID == u.ID || strings.EqualFold(notif.Username, u.Username)) {
+			n++
+		}
+	}
+	return n
+}
+
 func currentUser(r *http.Request) *User {
 	tok := ""
 	if c, err := r.Cookie("nsm_session"); err == nil && c.Value != "" {

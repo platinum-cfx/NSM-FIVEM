@@ -26,6 +26,7 @@ type ForumCategory struct {
 	Name          string             `json:"name"`
 	Color         string             `json:"color"`
 	Description   string             `json:"description"`
+	Section       string             `json:"section,omitempty"`
 	TopicCount    int                `json:"topicCount"`
 	PostCount     int                `json:"postCount"`
 	Subcategories []ForumSubcategory `json:"subcategories,omitempty"`
@@ -103,7 +104,7 @@ var (
 
 var defaultCategories = []ForumCategory{
 	{
-		ID: 1, Slug: "announcements", Name: "Announcements", Color: "#e7064f",
+		ID: 1, Slug: "announcements", Section: "NSMultiplayer", Name: "Announcements", Color: "#e7064f",
 		Description: "Official NSM & AFX platform announcements, client updates, and release notes.",
 		Subcategories: []ForumSubcategory{
 			{Slug: "announcements", Name: "Client Updates", Color: "#e7064f"},
@@ -112,7 +113,7 @@ var defaultCategories = []ForumCategory{
 		},
 	},
 	{
-		ID: 2, Slug: "server-dev", Name: "Server Development", Color: "#2F7BFF",
+		ID: 2, Slug: "server-dev", Section: "NSMultiplayer", Name: "Server Development", Color: "#2F7BFF",
 		Description: "Resource scripting (Lua, C#, JS), server.cfg, AFX Portal license keys, OneSync Infinity, and NUI.",
 		Subcategories: []ForumSubcategory{
 			{Slug: "server-dev", Name: "Scripting Discussion", Color: "#2F7BFF"},
@@ -121,7 +122,7 @@ var defaultCategories = []ForumCategory{
 		},
 	},
 	{
-		ID: 3, Slug: "releases", Name: "Resource Releases", Color: "#07baae",
+		ID: 3, Slug: "releases", Section: "NSMultiplayer", Name: "Resource Releases", Color: "#07baae",
 		Description: "Share and download community resources, scripts, maps, MLOs, vehicles, and UI packs.",
 		Subcategories: []ForumSubcategory{
 			{Slug: "releases", Name: "Scripts & Gamemodes", Color: "#07baae"},
@@ -131,7 +132,7 @@ var defaultCategories = []ForumCategory{
 		},
 	},
 	{
-		ID: 4, Slug: "bazaar", Name: "Server Bazaar", Color: "#a2ba0b",
+		ID: 4, Slug: "bazaar", Section: "NSMultiplayer", Name: "Server Bazaar", Color: "#a2ba0b",
 		Description: "Showcase your NSM server, recruit staff and developers, and invite players to join.",
 		Subcategories: []ForumSubcategory{
 			{Slug: "bazaar", Name: "Roleplay Servers", Color: "#a2ba0b"},
@@ -140,7 +141,7 @@ var defaultCategories = []ForumCategory{
 		},
 	},
 	{
-		ID: 5, Slug: "support", Name: "Technical Support", Color: "#f59e0b",
+		ID: 5, Slug: "support", Section: "NSMultiplayer", Name: "Technical Support", Color: "#f59e0b",
 		Description: "Client launch, in-app account linking, server connection, and troubleshooting help.",
 		Subcategories: []ForumSubcategory{
 			{Slug: "support", Name: "NSM Client Support", Color: "#f59e0b"},
@@ -149,12 +150,68 @@ var defaultCategories = []ForumCategory{
 		},
 	},
 	{
-		ID: 6, Slug: "discussion", Name: "General Discussion", Color: "#8b5cf6",
+		ID: 6, Slug: "discussion", Section: "NSMultiplayer", Name: "General Discussion", Color: "#8b5cf6",
 		Description: "Modding tutorials, media showcases, community guides, and general NSM discussion.",
 		Subcategories: []ForumSubcategory{
 			{Slug: "discussion", Name: "Modding Tutorials", Color: "#8b5cf6"},
 			{Slug: "discussion", Name: "Media & Screenshots", Color: "#a55eea"},
 			{Slug: "discussion", Name: "Community Lounge", Color: "#778ca3"},
+		},
+	},
+	// --- AFX section: FiveM discussion categories (mirror forum.cfx.re) ---
+	{
+		ID: 7, Slug: "fivem-discussion", Section: "AFX", Name: "FiveM Discussion", Color: "#2F7BFF",
+		Description: "General discussion about the FiveM project. No help discussion here.",
+		Subcategories: []ForumSubcategory{
+			{Slug: "fivem-discussion", Name: "Platform Suggestions", Color: "#2F7BFF"},
+			{Slug: "fivem-discussion", Name: "Bug Reports", Color: "#ff4757"},
+			{Slug: "fivem-discussion", Name: "OneSync Reports", Color: "#00a8cc"},
+			{Slug: "fivem-discussion", Name: "Praise", Color: "#20bf6b"},
+		},
+	},
+	{
+		ID: 8, Slug: "fivem-support", Section: "AFX", Name: "FiveM Client Support", Color: "#f59e0b",
+		Description: "FiveM won't start? It crashes randomly? That's what the Client Support category is for.",
+		Subcategories: []ForumSubcategory{
+			{Slug: "fivem-support", Name: "Client Crashes", Color: "#f59e0b"},
+			{Slug: "fivem-support", Name: "Graphics & Performance", Color: "#fa8231"},
+		},
+	},
+	{
+		ID: 9, Slug: "fivem-resource-dev", Section: "AFX", Name: "FiveM Resource Development", Color: "#07baae",
+		Description: "Information and discussion about modifying and developing resources goes in Resource Development & Modding.",
+		Subcategories: []ForumSubcategory{
+			{Slug: "fivem-resource-dev", Name: "Discussion", Color: "#07baae"},
+			{Slug: "fivem-resource-dev", Name: "Modding Tutorials", Color: "#2bcbba"},
+		},
+	},
+	{
+		ID: 10, Slug: "fivem-server-dev", Section: "AFX", Name: "FiveM Server Development", Color: "#8b5cf6",
+		Description: "Server Development is the place for discussion on setting up, configuring or expanding your server.",
+		Subcategories: []ForumSubcategory{
+			{Slug: "fivem-server-dev", Name: "Server Discussion", Color: "#8b5cf6"},
+			{Slug: "fivem-server-dev", Name: "Server Tutorials", Color: "#a55eea"},
+			{Slug: "fivem-server-dev", Name: "Server Bazaar", Color: "#a2ba0b"},
+			{Slug: "fivem-server-dev", Name: "Resource Support", Color: "#f59e0b"},
+			{Slug: "fivem-server-dev", Name: "QBCore", Color: "#2F7BFF"},
+			{Slug: "fivem-server-dev", Name: "ES / ESX", Color: "#eb3b5a"},
+		},
+	},
+	{
+		ID: 11, Slug: "fivem-releases", Section: "AFX", Name: "FiveM Releases", Color: "#e7064f",
+		Description: "The place for sharing creations such as scripts, maps, vehicles and more. Please review the rules before posting.",
+		Subcategories: []ForumSubcategory{
+			{Slug: "fivem-releases", Name: "Scripts & Resources", Color: "#e7064f"},
+			{Slug: "fivem-releases", Name: "Maps & MLOs", Color: "#ff4757"},
+			{Slug: "fivem-releases", Name: "Vehicles & Weapons", Color: "#ff7f50"},
+		},
+	},
+	{
+		ID: 12, Slug: "fivem-snapmatic", Section: "AFX", Name: "FiveM Snapmatic", Color: "#00a8cc",
+		Description: "A category for the FiveM Snapmatic gallery upload.",
+		Subcategories: []ForumSubcategory{
+			{Slug: "fivem-snapmatic", Name: "Screenshots", Color: "#00a8cc"},
+			{Slug: "fivem-snapmatic", Name: "Videos", Color: "#56d4e8"},
 		},
 	},
 }

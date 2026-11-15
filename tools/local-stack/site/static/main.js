@@ -1504,9 +1504,16 @@ function nsmToggleSidebar(btn) {
         sb.classList.add('mobile-open');
         if (btn) btn.setAttribute('aria-expanded', 'true');
       }
-    } else if (localStorage.getItem('nsm-sb-collapsed') === '1') {
-      sb.classList.add('collapsed');
-      if (btn) btn.setAttribute('aria-expanded', 'false');
+    } else {
+      // Sidebar is hidden by default everywhere on the forum. It only opens
+      // if the user explicitly opened it before (saved as '0'). Category pages
+      // always start hidden, even if the user had it open elsewhere.
+      var onCategory = window.location.pathname.indexOf('/forum/c/') === 0;
+      var saved = localStorage.getItem('nsm-sb-collapsed');
+      if (onCategory || saved !== '0') {
+        sb.classList.add('collapsed');
+        if (btn) btn.setAttribute('aria-expanded', 'false');
+      }
     }
   } catch (e) {}
 })();

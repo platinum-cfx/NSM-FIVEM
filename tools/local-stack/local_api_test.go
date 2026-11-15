@@ -912,10 +912,17 @@ func TestDiscourseInAppLoginAndCravenzOwnerClaim(t *testing.T) {
 		if !strings.Contains(body, sc.marker) {
 			t.Fatalf("GET %s missing marker %q", sc.path, sc.marker)
 		}
-		for _, forbidden := range []string{"FiveM", "Cfx.re", "CitizenFX"} {
+		for _, forbidden := range []string{"Cfx.re", "CitizenFX"} {
 			if strings.Contains(body, forbidden) {
 				t.Fatalf("GET %s contains forbidden string %q", sc.path, forbidden)
 			}
+		}
+		// "FiveM" is forbidden as site branding, but the forum index legitimately
+		// lists FiveM discussion categories (FiveM Discussion, FiveM Client
+		// Support, ...) mirroring forum.cfx.re — the owner requested those names.
+		// Everywhere else the site must stay NSM/AFX branded.
+		if sc.path != "/forum" && strings.Contains(body, "FiveM") {
+			t.Fatalf("GET %s contains forbidden string %q", sc.path, "FiveM")
 		}
 	}
 

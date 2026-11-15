@@ -82,6 +82,7 @@ func initSite() {
 	tmpl = template.Must(template.New("").Funcs(template.FuncMap{
 		"kfmt":       fmtCompact,
 		"websiteURL": safeWebsiteURL,
+		"list":       func(v ...interface{}) []interface{} { return v },
 		"slice1":  func(s string) string { if s == "" { return "?" }; r := []rune(s); return string(r[0]) },
 		"unixfmt": func(t int64) string {
 			if t <= 0 {
@@ -121,6 +122,7 @@ func renderPage(w http.ResponseWriter, r *http.Request, name string, data map[st
 	}
 	data["HasPendingClientAuth"] = hasPendingClientAuth()
 	data["GoogleEnabled"] = googleEnabled()
+	data["UnreadNotifCount"] = unreadNotificationCount(currentUser(r))
 	data["Year"] = time.Now().Year()
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	// Pages are per-user and change with every deploy — no cache anywhere may

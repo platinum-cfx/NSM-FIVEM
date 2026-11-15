@@ -263,3 +263,103 @@
     max-width: none;
   }
 }
+
+/* ==========================================================================
+   Forum index: NSMultiplayer + AFX category sections, taller Latest column
+   ========================================================================== */
+.category-section { margin-bottom: 26px; }
+.category-section:last-child { margin-bottom: 0; }
+.category-section-heading {
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #f0f2f5;
+  padding: 4px 8px 10px;
+  border-bottom: 3px solid #262a34;
+  margin-bottom: 4px;
+}
+/* Latest column stretches to the bottom of the categories column so many
+   posts can be shown in it. */
+.categories-and-latest { align-items: stretch; }
+.categories-and-latest .column.latest-col { display: flex; flex-direction: column; }
+.latest-topic-list { flex: 1; display: flex; flex-direction: column; }
+.latest-topic-list .latest-topic-list-item { flex: 1; align-items: center; }
+
+/* ==========================================================================
+   Topic page: post action buttons (Reply etc.) must never wrap into a mess
+   ========================================================================== */
+nav.post-controls .actions { flex-wrap: nowrap; }
+.widget-button { white-space: nowrap; flex-shrink: 0; }
+.widget-button .d-button-label { white-space: nowrap; }
+
+/* ==========================================================================
+   Topic page: the gray sheet behind the posts is narrower so a little of the
+   site background shows around it (topic pages only).
+   ========================================================================== */
+body.archetype-regular .d-main-outlet {
+  max-width: 1180px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* ==========================================================================
+   Topic page: topic-map bubble — stats and avatars must fit, never overflow
+   ========================================================================== */
+.topic-map section.map ul { gap: 10px 14px; padding: 10px 14px; }
+.topic-map li { min-width: 0; }
+.topic-map li .number,
+.topic-map li .relative-date { white-space: nowrap; }
+.topic-map li.avatars { margin-left: auto; flex-shrink: 0; }
+.topic-map li.avatars img.avatar { width: 24px; height: 24px; }
+
+/* Post signature / user title: long text wraps inside its bubble */
+.d-post-signature { overflow-wrap: anywhere; word-break: break-word; }
+.topic-meta-data .names .user-title { overflow-wrap: anywhere; }
+.topic-meta-data .names { min-width: 0; }
+.topic-meta-data .names .first.username,
+.topic-meta-data .names .second.full-name { overflow-wrap: anywhere; }
+
+/* ==========================================================================
+   Header: notification bell + red dot on the N logo
+   ========================================================================== */
+.d-logo-link { position: relative; }
+.nsm-logo-dot {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #f43f5e;
+  border: 2px solid #10131a;
+  box-shadow: 0 0 0 1px rgba(244,63,94,0.4);
+}
+.d-header-bell {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  color: #e6e8ec;
+  flex-shrink: 0;
+}
+.d-header-bell:hover { background: rgba(255,255,255,0.08); }
+.d-header-bell svg { width: 20px; height: 20px; }
+.d-header-bell .nsm-bell-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #f43f5e;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: center;
+  border: 2px solid #10131a;
+}
