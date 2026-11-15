@@ -4,9 +4,11 @@
 
 /* ---------------------------------------------------------------------------
    Festive background — the winter scene chosen for the forums
-   (snowman + anime-style key art) with a dark navy veil for readability
+   (snowman + anime-style key art) with a dark navy veil for readability.
+   Forum pages only — other pages keep their own backgrounds.
    --------------------------------------------------------------------------- */
-body.dc-ember-body {
+body.navigation-categories,
+body.archetype-regular {
   background-color: #0b1226 !important;
   background-image:
     linear-gradient(180deg, rgba(8, 14, 30, 0.62) 0%, rgba(8, 14, 30, 0.72) 45%, rgba(6, 10, 24, 0.86) 100%),
@@ -15,6 +17,12 @@ body.dc-ember-body {
   background-position: center top, center top !important;
   background-attachment: fixed, fixed !important;
   background-repeat: no-repeat, no-repeat !important;
+}
+/* profiles/accounts: a warm christmas-tinted night instead of the art,
+   so every user's own theme colors keep shining through */
+body.user-summary-page,
+body.user-full-themed-page {
+  background-color: #0b1226 !important;
 }
 
 /* ---------------------------------------------------------------------------
@@ -134,10 +142,101 @@ body.dc-ember-body .d-topic-h1 a.fancy-title:hover {
 
 /* Small screens: keep the festive look but tone down the glow */
 @media (max-width: 980px) {
-  body.dc-ember-body {
+  body.navigation-categories,
+  body.archetype-regular {
     background-attachment: scroll, scroll !important;
   }
   body.dc-ember-body .d-header::after {
     height: 2px;
   }
+}
+
+/* ---------------------------------------------------------------------------
+   SITE PAGES (homepage, hosting, server list, portal, support, docs, status,
+   marketplace, account, …) — warm christmas accents on the top bar and
+   buttons only; page content and heroes stay exactly as they are.
+   --------------------------------------------------------------------------- */
+header.nsm-top-header {
+  position: relative;
+  border-bottom: none !important;
+}
+header.nsm-top-header::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--xmas-red) 0%, var(--xmas-red-hi) 24%, var(--xmas-gold) 50%, var(--xmas-green-hi) 76%, var(--xmas-green) 100%);
+  box-shadow: 0 2px 12px rgba(217, 65, 65, 0.3);
+  pointer-events: none;
+}
+header.nsm-top-header ul.links a:hover,
+header.nsm-top-header ul.links a.active {
+  background: rgba(217, 65, 65, 0.22) !important;
+  color: var(--xmas-gold) !important;
+}
+header.nsm-top-header .drop-trigger:hover,
+header.nsm-top-header .drop-trigger:focus-visible {
+  color: var(--xmas-gold) !important;
+}
+header.nsm-top-header .drop-menu a:hover {
+  background: rgba(217, 65, 65, 0.24) !important;
+  color: var(--xmas-gold) !important;
+}
+header.nsm-top-header .drop-caret {
+  color: var(--xmas-gold);
+}
+a.zx-nav-cta:hover {
+  border-color: var(--xmas-gold) !important;
+  color: var(--xmas-gold) !important;
+}
+.btn.primary,
+a.btn.primary {
+  background: linear-gradient(180deg, var(--xmas-red-hi), var(--xmas-red)) !important;
+  border-color: rgba(240, 192, 96, 0.45) !important;
+}
+.btn.primary:hover,
+a.btn.primary:hover {
+  box-shadow: 0 6px 22px rgba(217, 65, 65, 0.38) !important;
+}
+.nav-drawer a:hover {
+  background: rgba(217, 65, 65, 0.18) !important;
+  color: var(--xmas-gold) !important;
+}
+.nav-drawer-label {
+  color: var(--xmas-green-hi) !important;
+}
+footer a:hover {
+  color: var(--xmas-gold) !important;
+}
+
+/* account + settings forms: hosting-style warm glass fields */
+.inp {
+  background: rgba(15, 19, 27, 0.6) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 8px !important;
+}
+.inp:focus {
+  border-color: rgba(240, 192, 96, 0.6) !important;
+  box-shadow: 0 0 0 2px rgba(240, 192, 96, 0.18) !important;
+}
+.wrap.section h3 {
+  color: var(--xmas-gold);
+}
+
+/* tiny build tag in the page footer — tells deploys apart at a glance */
+.site-build {
+  position: fixed;
+  right: 10px;
+  bottom: 8px;
+  z-index: 50;
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  color: rgba(240, 192, 96, 0.55);
+  background: rgba(11, 18, 38, 0.45);
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(240, 192, 96, 0.18);
+  pointer-events: auto;
 }

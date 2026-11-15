@@ -85,8 +85,8 @@ table.category-list tbody tr:hover {
   border-radius: 10px;
 }
 
-/* Cards, forms and panels floating on the sheet */
-.d-badge-card,
+/* Cards, forms and panels floating on the sheet. Badge cards are left at
+   their original styling on purpose — badges must keep their own colors. */
 .latest-topic-list,
 .topic-map,
 .d-form-card,
@@ -99,7 +99,6 @@ table.category-list tbody tr:hover {
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
 }
-.d-badge-card:hover,
 .d-summary-user-row:hover {
   border-color: var(--glass-border-hi) !important;
 }
@@ -133,7 +132,6 @@ body.user-full-themed-page .top-categories-section {
   padding: 16px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
 }
-body.user-full-themed-page .d-badge-card,
 body.user-full-themed-page .d-summary-user-row,
 body.user-full-themed-page .d-form-card {
   background: var(--glass-bg-soft) !important;
@@ -141,6 +139,31 @@ body.user-full-themed-page .d-form-card {
   border-radius: 10px;
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
+}
+
+/* ---------------------------------------------------------------------------
+   Warm Christmas accents for profile + account pages ("make it feel warm,
+   like the hosting, still has that christmas color"). Light touch only: the
+   per-user theme colors keep working underneath.
+   --------------------------------------------------------------------------- */
+body.user-full-themed-page .user-primary-navigation .nav-pills > li > a.active {
+  background: linear-gradient(90deg, rgba(217, 65, 65, 0.32), rgba(240, 192, 96, 0.22)) !important;
+  border-color: rgba(240, 192, 96, 0.45) !important;
+  color: #fff !important;
+}
+body.user-full-themed-page .d-btn-primary {
+  background: linear-gradient(180deg, #d94141, #b93232) !important;
+  border: 1px solid rgba(240, 192, 96, 0.4) !important;
+}
+body.user-full-themed-page .d-btn-primary:hover {
+  box-shadow: 0 6px 22px rgba(217, 65, 65, 0.4) !important;
+}
+body.user-full-themed-page .user-main .about .details {
+  border-color: rgba(240, 192, 96, 0.28) !important;
+}
+body.user-full-themed-page .stats-title,
+body.user-full-themed-page .section-title {
+  color: #f0c060 !important;
 }
 
 /* Mobile: the glass sheet gets softer edges and full-bleed padding */
