@@ -739,6 +739,79 @@ func detectOutboundIPv4() string {
 	return ""
 }
 
+// securityHeaders adds browser-enforced protections to every response:
+// clickjacking (X-Frame-Options + CSP frame-ancestors), MIME sniffing
+// (X-Content-Type-Options), referrer leakage, and HSTS on HTTPS. These do
+// not hide the page source (impossible — the browser needs it to render),
+// but they stop the page being framed, sniffed, or downgraded.
+func securityHeaders(inner http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("X-Frame-Options", "SAMEORIGIN")
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+		h.Set("Content-Security-Policy",
+			"default-src 'self'; "+
+				"script-src 'self' 'unsafe-inline'; "+
+				"style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "+
+				"font-src 'self' https://fonts.gstatic.com data:; "+
+				"img-src 'self' data: blob: https:; "+
+				"connect-src 'self'; "+
+				"frame-ancestors 'self'; "+
+				"base-uri 'self'; "+
+				"form-action 'self'")
+		if isHTTPSRequest(r) {
+			h.Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+		}
+		inner.ServeHTTP(w, r)
+	})
+}
+
+// --- Auth rate limiting (brute-force protection) -------------------------
+// In-memory per-IP counters for login/register attempts. Generous enough for
+// real users, tight enough to make credential stuffing impractical.
+var authRateMu sync.Mutex
+var authRateHits = map[string][]time.Time{}
+
+func authRateLimited(r *http.Request) bool {
+	ip := clientIP(r)
+	if ip == "" {
+		ip = r.RemoteAddr
+	}
+	now := time.Now()
+	authRateMu.Lock()
+	defer authRateMu.Unlock()
+	var kept []time.Time
+	for _, t := range authRateHits[ip] {
+		if now.Sub(t) < 10*time.Minute {
+			kept = append(kept, t)
+		}
+	}
+	// 30 attempts per IP per 10 minutes.
+	if len(kept) >= 30 {
+		authRateHits[ip] = kept
+		return true
+	}
+	authRateHits[ip] = append(kept, now)
+	return false
+}
+
+// isHTTPSRequest reports whether the public-facing request used HTTPS,
+// accounting for the TLS-terminating proxy in front of the exe.
+func isHTTPSRequest(r *http.Request) bool {
+	if r.TLS != nil {
+		return true
+	}
+	if proto := strings.TrimSpace(r.Header.Get("X-Forwarded-Proto")); proto != "" {
+		return strings.EqualFold(proto, "https")
+	}
+	if proto := strings.TrimSpace(r.Header.Get("X-Forwarded-Scheme")); proto != "" {
+		return strings.EqualFold(proto, "https")
+	}
+	return false
+}
+
 func publicAwareHandler(inner http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if isPublicMode {
@@ -1496,7 +1569,7 @@ func main() {
 
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           publicAwareHandler(localHandler()),
+		Handler:           securityHeaders(publicAwareHandler(localHandler())),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		IdleTimeout:       60 * time.Second,

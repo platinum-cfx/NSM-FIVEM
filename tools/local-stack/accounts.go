@@ -848,6 +848,16 @@ func unreadNotificationCount(u *User) int {
 	return n
 }
 
+// setSessionCookie issues the session cookie. Secure is set on HTTPS (via the
+// proxy-aware check) so the token never travels over plain HTTP.
+func setSessionCookie(w http.ResponseWriter, r *http.Request, tok string) {
+	http.SetCookie(w, &http.Cookie{
+		Name: "nsm_session", Value: tok, Path: "/",
+		HttpOnly: true, Secure: isHTTPSRequest(r),
+		SameSite: http.SameSiteLaxMode, MaxAge: 30 * 24 * 3600,
+	})
+}
+
 func currentUser(r *http.Request) *User {
 	tok := ""
 	if c, err := r.Cookie("nsm_session"); err == nil && c.Value != "" {
@@ -962,6 +972,10 @@ func generateSixDigitCode() string {
 }
 
 func apiRegister(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodPost && authRateLimited(r) {
+		http.Error(w, "Too many registration attempts. Please wait a few minutes and try again.", http.StatusTooManyRequests)
+		return
+	}
 	var req struct{ Username, Password, Email, Next string }
 	isJSON := wantsJSONResponse(r)
 	if strings.Contains(strings.ToLower(r.Header.Get("Content-Type")), "json") {
@@ -1011,7 +1025,7 @@ func apiRegister(w http.ResponseWriter, r *http.Request) {
 			saveAccountsLocked()
 			accMu.Unlock()
 			log.Printf("[accounts] claimed seeded account %s (role %s)", userCopy.Username, userCopy.Role)
-			http.SetCookie(w, &http.Cookie{Name: "nsm_session", Value: tok, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: 30 * 24 * 3600})
+			setSessionCookie(w, r, tok)
 			recordWebsiteLoginForClientAuth(userCopy.ID)
 			if isJSON {
 				sendAccountJSON(w, true, "", &userCopy)
@@ -1064,7 +1078,7 @@ func apiRegister(w http.ResponseWriter, r *http.Request) {
 		verifyMsg = "Your 6-digit verification code could not be emailed (mail delivery is not configured on this server) — it is also in your in-app notifications."
 	}
 	log.Printf("[accounts] registered %s (id %d, mail sent: %v)", un, u.ID, mailSent)
-	http.SetCookie(w, &http.Cookie{Name: "nsm_session", Value: tok, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: 30 * 24 * 3600})
+	setSessionCookie(w, r, tok)
 	recordWebsiteLoginForClientAuth(u.ID)
 
 	if isJSON {
@@ -1089,6 +1103,10 @@ func apiRegister(w http.ResponseWriter, r *http.Request) {
 }
 
 func apiLogin(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodPost && authRateLimited(r) {
+		http.Error(w, "Too many login attempts. Please wait a few minutes and try again.", http.StatusTooManyRequests)
+		return
+	}
 	var req struct{ Username, Password, TotpCode, Next string }
 	isJSON := wantsJSONResponse(r)
 	if strings.Contains(strings.ToLower(r.Header.Get("Content-Type")), "json") {
@@ -1180,7 +1198,7 @@ func apiLogin(w http.ResponseWriter, r *http.Request) {
 	accMu.Unlock()
 
 	log.Printf("[accounts] login %s (role %s)", userCopy.Username, userCopy.Role)
-	http.SetCookie(w, &http.Cookie{Name: "nsm_session", Value: tok, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: 30 * 24 * 3600})
+	setSessionCookie(w, r, tok)
 	recordWebsiteLoginForClientAuth(userCopy.ID)
 
 	if isJSON {
@@ -1271,7 +1289,7 @@ func accountClaimOwner(w http.ResponseWriter, r *http.Request) {
 	accMu.Unlock()
 
 	log.Printf("[accounts] completed one-time owner password setup for %s (id %d)", userCopy.Username, userCopy.ID)
-	http.SetCookie(w, &http.Cookie{Name: "nsm_session", Value: tok, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: 30 * 24 * 3600})
+	setSessionCookie(w, r, tok)
 	recordWebsiteLoginForClientAuth(userCopy.ID)
 
 	if wantsJSONResponse(r) {

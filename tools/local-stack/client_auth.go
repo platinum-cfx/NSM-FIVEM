@@ -372,7 +372,7 @@ func serveUserAPIKeyNew(w http.ResponseWriter, r *http.Request) {
 						cp := *existing
 						saveAccountsLocked()
 						accMu.Unlock()
-						http.SetCookie(w, &http.Cookie{Name: "nsm_session", Value: tok, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: 30 * 24 * 3600})
+						setSessionCookie(w, r, tok)
 						u = &cp
 					} else {
 						accMu.Unlock()
@@ -397,7 +397,7 @@ func serveUserAPIKeyNew(w http.ResponseWriter, r *http.Request) {
 					tok := newSession(newUser.ID)
 					saveAccountsLocked()
 					accMu.Unlock()
-					http.SetCookie(w, &http.Cookie{Name: "nsm_session", Value: tok, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: 30 * 24 * 3600})
+					setSessionCookie(w, r, tok)
 					u = &newUser
 				}
 			} else if un != "" {
@@ -420,7 +420,7 @@ func serveUserAPIKeyNew(w http.ResponseWriter, r *http.Request) {
 				cp := *found
 				saveAccountsLocked()
 				accMu.Unlock()
-				http.SetCookie(w, &http.Cookie{Name: "nsm_session", Value: tok, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: 30 * 24 * 3600})
+				setSessionCookie(w, r, tok)
 				u = &cp
 			}
 		}
@@ -688,7 +688,7 @@ func serveDiscourseCreateSession(w http.ResponseWriter, r *http.Request) {
 	saveAccountsLocked()
 	accMu.Unlock()
 
-	http.SetCookie(w, &http.Cookie{Name: "nsm_session", Value: tok, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: 30 * 24 * 3600})
+	setSessionCookie(w, r, tok)
 	recordWebsiteLoginForClientAuth(userCopy.ID)
 
 	isStaff := roleAtLeast(userCopy.Role, "staff")
@@ -744,7 +744,7 @@ func serveDiscourseCreateUser(w http.ResponseWriter, r *http.Request) {
 			cp := *existing
 			saveAccountsLocked()
 			accMu.Unlock()
-			http.SetCookie(w, &http.Cookie{Name: "nsm_session", Value: tok, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: 30 * 24 * 3600})
+			setSessionCookie(w, r, tok)
 			recordWebsiteLoginForClientAuth(cp.ID)
 			sendJSON(w, http.StatusOK, map[string]interface{}{
 				"success": true,
@@ -784,7 +784,7 @@ func serveDiscourseCreateUser(w http.ResponseWriter, r *http.Request) {
 	saveAccountsLocked()
 	accMu.Unlock()
 
-	http.SetCookie(w, &http.Cookie{Name: "nsm_session", Value: tok, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: 30 * 24 * 3600})
+	setSessionCookie(w, r, tok)
 	recordWebsiteLoginForClientAuth(newUser.ID)
 	log.Printf("[discourse-auth] in-app registered %s (id %d)", newUser.Username, newUser.ID)
 	sendJSON(w, http.StatusOK, map[string]interface{}{
