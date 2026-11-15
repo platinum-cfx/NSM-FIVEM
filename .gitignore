@@ -161,3 +161,11 @@ privates_config.lua
 publish/
 sql/
 ~$*
+/accounts.json
+/forum.json
+/status.json
+/hosted/
+tools/local-stack/accounts.json
+tools/local-stack/forum.json
+tools/local-stack/status.json
+tools/local-stack/hosted/
