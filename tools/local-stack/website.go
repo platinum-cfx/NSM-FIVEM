@@ -122,6 +122,7 @@ func renderPage(w http.ResponseWriter, r *http.Request, name string, data map[st
 	}
 	data["HasPendingClientAuth"] = hasPendingClientAuth()
 	data["GoogleEnabled"] = googleEnabled()
+	data["StripeEnabled"] = stripeEnabled()
 	data["UnreadNotifCount"] = unreadNotificationCount(currentUser(r))
 	data["Year"] = time.Now().Year()
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -731,7 +732,15 @@ func buildMux() *http.ServeMux {
 	mux.HandleFunc("POST /admin/mail", adminMailPage)
 	mux.HandleFunc("GET /admin/google", adminGooglePage)
 	mux.HandleFunc("POST /admin/google", adminGooglePage)
+	mux.HandleFunc("GET /admin/payments", adminPaymentsPage)
+	mux.HandleFunc("POST /admin/payments", adminPaymentsPage)
 	mux.HandleFunc("GET /admin/users", adminUsersPage)
+
+	// Stripe billing (real payments)
+	mux.HandleFunc("POST /billing/checkout", billingCheckout)
+	mux.HandleFunc("GET /billing/success", billingSuccess)
+	mux.HandleFunc("GET /billing/cancel", billingCancel)
+	mux.HandleFunc("POST /api/stripe/webhook", stripeWebhook)
 	mux.HandleFunc("POST /admin/users/{id}/role", adminSetRole)
 	mux.HandleFunc("POST /admin/users/{id}/partner", adminTogglePartner)
 	mux.HandleFunc("POST /admin/users/{id}/ban", adminBanUser)

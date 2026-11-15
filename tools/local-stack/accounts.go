@@ -46,6 +46,7 @@ type User struct {
 	ProfileEffect    string `json:"profileEffect,omitempty"`    // aurora_waves, cyber_matrix, starlight_warp, thunder_storm, solar_embers, holo_prism, none
 	PulseTier        string `json:"pulseTier,omitempty"`        // core, pro, sovereign, eternal
 	PulseSince       int64  `json:"pulseSince,omitempty"`
+	StripeCustomerID string `json:"stripeCustomerId,omitempty"` // Stripe customer id, set on first paid Pulse purchase
 	IsPartner        bool   `json:"isPartner,omitempty"`
 	SquadHouse       string `json:"squadHouse,omitempty"` // bravery, brilliance, balance, all
 	Location         string `json:"location,omitempty"`

@@ -8,10 +8,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/v093n/style.css">
-  <link rel="stylesheet" href="/css/v093n/discourse-glass.css">
-  <link rel="stylesheet" href="/css/v093n/forum-festive.css">
-  <link rel="stylesheet" href="/css/v093n/forum-ux.css">
+  <link rel="stylesheet" href="/css/v093o/style.css">
+  <link rel="stylesheet" href="/css/v093o/discourse-glass.css">
+  <link rel="stylesheet" href="/css/v093o/forum-festive.css">
+  <link rel="stylesheet" href="/css/v093o/forum-ux.css">
 </head>
 <body
   class="dc-ember-body user-summary-page user-full-themed-page fx-effect-{{.Profile.EffectiveProfileEffect}}"
@@ -565,6 +565,15 @@
                 <div class="d-alert d-alert-error" style="margin-bottom:16px"><strong>Notice:</strong> {{.PulseError}}</div>
                 {{end}}
 
+                {{if .StripeEnabled}}
+                <div style="margin-bottom:18px;padding:16px 20px;border-radius:12px;background:linear-gradient(135deg,rgba(16,185,129,0.18),rgba(47,123,255,0.14));border:1px solid rgba(16,185,129,0.55);color:#a7f3d0;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap">
+                  <div>
+                    <div style="font-size:15px;font-weight:800;color:#fff">&#9889; AFX Pulse Subscriptions Are Open</div>
+                    <div style="font-size:13px;color:#d1fae5;margin-top:3px">Subscribe below with a card, Apple Pay, or Google Pay via Stripe secure checkout. Cancel anytime from your Stripe receipt.</div>
+                  </div>
+                  <span style="padding:5px 12px;border-radius:999px;background:rgba(15,23,42,0.75);border:1px solid rgba(16,185,129,0.5);color:#6ee7b7;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em">Open — Live</span>
+                </div>
+                {{else}}
                 <div style="margin-bottom:18px;padding:16px 20px;border-radius:12px;background:linear-gradient(135deg,rgba(245,158,11,0.18),rgba(239,68,68,0.14));border:1px solid rgba(245,158,11,0.55);color:#fde68a;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap">
                   <div>
                     <div style="font-size:15px;font-weight:800;color:#fff">&#128274; AFX Pulse Subscriptions Are Currently Closed</div>
@@ -572,6 +581,7 @@
                   </div>
                   <span style="padding:5px 12px;border-radius:999px;background:rgba(15,23,42,0.75);border:1px solid rgba(245,158,11,0.5);color:#fbbf24;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em">Closed — Coming Soon</span>
                 </div>
+                {{end}}
 
                 <div class="d-pulse-hero">
                   <div>
@@ -605,9 +615,22 @@
                       <li>&#10008; <strong>0 Server Upvotes</strong> (Upgrade to Pro for +1 Upvote or Sovereign for +4 Upvotes)</li>
                       <li>&#10008; Basic Default Profile Theme (Upgrade to Pro to change Profile Colors)</li>
                     </ul>
-                    <button type="button" class="d-btn d-btn-default" style="width:100%;opacity:0.6;cursor:not-allowed" disabled>
-                      {{if .Profile.IsFounderAccount}}Included in Founder Eternal{{else}}&#128274; AFX Pulse Closed — Coming Soon{{end}}
-                    </button>
+                    {{if .Profile.IsFounderAccount}}
+                    <button type="button" class="d-btn d-btn-default" style="width:100%;opacity:0.6;cursor:not-allowed" disabled>Included in Founder Eternal</button>
+                    {{else if .StripeEnabled}}
+                      {{if eq .Profile.EffectivePulseTier "core"}}
+                      <button type="button" class="d-btn d-btn-default" style="width:100%;opacity:0.6;cursor:not-allowed" disabled>&#10003; Current Tier</button>
+                      {{else if .Profile.EffectivePulseTier}}
+                      <button type="button" class="d-btn d-btn-default" style="width:100%;opacity:0.6;cursor:not-allowed" disabled>Active: {{.Profile.EffectivePulseTierLabel}} — cancel to switch</button>
+                      {{else}}
+                      <form method="post" action="/billing/checkout" style="width:100%">
+                        <input type="hidden" name="item" value="pulse_core">
+                        <button type="submit" class="d-btn d-btn-primary d-btn-theme" style="width:100%">Subscribe — $4.99/mo</button>
+                      </form>
+                      {{end}}
+                    {{else}}
+                    <button type="button" class="d-btn d-btn-default" style="width:100%;opacity:0.6;cursor:not-allowed" disabled>&#128274; AFX Pulse Closed — Coming Soon</button>
+                    {{end}}
                   </div>
 
                   <!-- Tier 2: AFX Pulse Pro -->
@@ -624,9 +647,22 @@
                       <li>&#10004; All <strong>Moving Profile Effects</strong> (Aurora Waves, Cyber Grid, Starlight Warp, Volt Storm)</li>
                       <li>&#10004; All 7 <strong>Avatar Decorations</strong> (Cat Ears, Sovereign Crown, Cyber Visor, Plasma Aura)</li>
                     </ul>
-                    <button type="button" class="d-btn d-btn-default" style="width:100%;opacity:0.6;cursor:not-allowed" disabled>
-                      {{if .Profile.IsFounderAccount}}Included in Founder Eternal{{else}}&#128274; AFX Pulse Closed — Coming Soon{{end}}
-                    </button>
+                    {{if .Profile.IsFounderAccount}}
+                    <button type="button" class="d-btn d-btn-default" style="width:100%;opacity:0.6;cursor:not-allowed" disabled>Included in Founder Eternal</button>
+                    {{else if .StripeEnabled}}
+                      {{if eq .Profile.EffectivePulseTier "pro"}}
+                      <button type="button" class="d-btn d-btn-default" style="width:100%;opacity:0.6;cursor:not-allowed" disabled>&#10003; Current Tier</button>
+                      {{else if .Profile.EffectivePulseTier}}
+                      <button type="button" class="d-btn d-btn-default" style="width:100%;opacity:0.6;cursor:not-allowed" disabled>Active: {{.Profile.EffectivePulseTierLabel}} — cancel to switch</button>
+                      {{else}}
+                      <form method="post" action="/billing/checkout" style="width:100%">
+                        <input type="hidden" name="item" value="pulse_pro">
+                        <button type="submit" class="d-btn d-btn-primary d-btn-theme" style="width:100%">Subscribe — $9.99/mo</button>
+                      </form>
+                      {{end}}
+                    {{else}}
+                    <button type="button" class="d-btn d-btn-default" style="width:100%;opacity:0.6;cursor:not-allowed" disabled>&#128274; AFX Pulse Closed — Coming Soon</button>
+                    {{end}}
                   </div>
 
                   <!-- Tier 3: AFX Pulse Sovereign -->
@@ -645,6 +681,17 @@
                     </ul>
                     {{if and .User .User.IsFounderAccount}}
                     <button type="button" class="d-btn d-btn-primary d-btn-theme" style="width:100%" disabled>&#9813; Founder Eternal Active Forever</button>
+                    {{else if .StripeEnabled}}
+                      {{if eq .Profile.EffectivePulseTier "sovereign"}}
+                      <button type="button" class="d-btn d-btn-default" style="width:100%;opacity:0.6;cursor:not-allowed" disabled>&#10003; Current Tier</button>
+                      {{else if .Profile.EffectivePulseTier}}
+                      <button type="button" class="d-btn d-btn-default" style="width:100%;opacity:0.6;cursor:not-allowed" disabled>Active: {{.Profile.EffectivePulseTierLabel}} — cancel to switch</button>
+                      {{else}}
+                      <form method="post" action="/billing/checkout" style="width:100%">
+                        <input type="hidden" name="item" value="pulse_sovereign">
+                        <button type="submit" class="d-btn d-btn-primary d-btn-theme" style="width:100%">Subscribe — $19.99/mo</button>
+                      </form>
+                      {{end}}
                     {{else}}
                     <button type="button" class="d-btn d-btn-default" style="width:100%;opacity:0.6;cursor:not-allowed" disabled>
                       &#128274; AFX Pulse Closed — Coming Soon
@@ -2007,8 +2054,8 @@
       window.history.replaceState(null, '', '/u/{{.Profile.Username}}?tab={{.Tab}}');
     }
   </script>
-  <script src="/js/v093n/main.js"></script>
-  <script src="/js/v093n/forum-ux.js"></script>
-  <script src="/js/v093n/forum-festive.js"></script>
+  <script src="/js/v093o/main.js"></script>
+  <script src="/js/v093o/forum-ux.js"></script>
+  <script src="/js/v093o/forum-festive.js"></script>
 </body>
 </html>

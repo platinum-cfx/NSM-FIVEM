@@ -4,11 +4,14 @@ import (
 	"archive/zip"
 	"bufio"
 	"bytes"
+	"crypto/hmac"
 	"crypto/rand"
 	"crypto/rsa"
+	"crypto/sha256"
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/binary"
+	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
 	"fmt"
@@ -25,6 +28,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -2754,5 +2758,119 @@ func TestPagesAreNeverCachedOnNavigation(t *testing.T) {
 	// the versioned path must serve the exact same asset bytes as the plain path
 	if w2.Body.Len() != w3.Body.Len() {
 		t.Fatalf("versioned path served %d bytes, plain path %d — version stripping is broken", w2.Body.Len(), w3.Body.Len())
+	}
+}
+
+// stripeTestSignature computes a Stripe-Signature header value the same way
+// Stripe does, so webhook tests exercise the real verification path.
+func stripeTestSignature(secret string, ts int64, payload []byte) string {
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write([]byte(strconv.FormatInt(ts, 10) + "."))
+	mac.Write(payload)
+	return "t=" + strconv.FormatInt(ts, 10) + ",v1=" + hex.EncodeToString(mac.Sum(nil))
+}
+
+func TestStripeWebhookGrantFlow(t *testing.T) {
+	h := setupTest(t)
+	tmp := t.TempDir()
+	oldStore, oldProc := stripeStoreFile, stripeProcessedFile
+	stripeStoreFile = filepath.Join(tmp, "stripe_auth.json")
+	stripeProcessedFile = filepath.Join(tmp, "stripe_processed.json")
+	defer func() { stripeStoreFile, stripeProcessedFile = oldStore, oldProc }()
+
+	// 1. Unconfigured -> honest 503, no fake success.
+	w503 := request(h, "POST", "/api/stripe/webhook", `{"type":"checkout.session.completed"}`)
+	if w503.Code != 503 {
+		t.Fatalf("unconfigured webhook must 503, got %d", w503.Code)
+	}
+
+	// Seed a buyer account.
+	accMu.Lock()
+	acc.NextID++
+	buyerID := acc.NextID
+	acc.Users = append(acc.Users, User{ID: buyerID, Username: "buyer", Email: "buyer@nsm.local", Role: "user"})
+	accMu.Unlock()
+
+	t.Setenv("NSM_STRIPE_SECRET_KEY", "sk_test_fake")
+	t.Setenv("NSM_STRIPE_PUBLISHABLE_KEY", "pk_test_fake")
+	t.Setenv("NSM_STRIPE_WEBHOOK_SECRET", "whsec_testsecret")
+
+	// 2. Bad signature -> 400, nothing granted.
+	bad := httptest.NewRequest("POST", "/api/stripe/webhook", strings.NewReader(`{"type":"checkout.session.completed","data":{"object":{}}}`))
+	bad.RemoteAddr = "127.0.0.1:12345"
+	bad.Header.Set("Stripe-Signature", "t=1,v1=deadbeef")
+	wBad := httptest.NewRecorder()
+	h.ServeHTTP(wBad, bad)
+	if wBad.Code != 400 {
+		t.Fatalf("bad signature must 400, got %d", wBad.Code)
+	}
+
+	// 3. Validly signed checkout.session.completed -> 200 and Pulse Pro granted.
+	payload := []byte(`{"type":"checkout.session.completed","data":{"object":{"id":"cs_test_1","customer":"cus_test_1","metadata":{"user_id":"` +
+		strconv.FormatInt(buyerID, 10) + `","item":"pulse_pro","username":"buyer"}}}}`)
+	now := time.Now().Unix()
+	good := httptest.NewRequest("POST", "/api/stripe/webhook", strings.NewReader(string(payload)))
+	good.RemoteAddr = "127.0.0.1:12345"
+	good.Header.Set("Stripe-Signature", stripeTestSignature("whsec_testsecret", now, payload))
+	wGood := httptest.NewRecorder()
+	h.ServeHTTP(wGood, good)
+	if wGood.Code != 200 {
+		t.Fatalf("valid webhook must 200, got %d: %s", wGood.Code, wGood.Body.String())
+	}
+	accMu.Lock()
+	buyer := userByID(buyerID)
+	accMu.Unlock()
+	if buyer == nil || buyer.PulseTier != "pro" {
+		t.Fatalf("expected PulseTier=pro after purchase, got %+v", buyer)
+	}
+	if buyer.StripeCustomerID != "cus_test_1" {
+		t.Fatalf("expected StripeCustomerID=cus_test_1, got %q", buyer.StripeCustomerID)
+	}
+	if buyer.PulseSince == 0 {
+		t.Fatal("expected PulseSince to be set")
+	}
+	since := buyer.PulseSince
+
+	// 4. Replay of the same event -> 200 but no double grant (PulseSince frozen).
+	replay := httptest.NewRequest("POST", "/api/stripe/webhook", strings.NewReader(string(payload)))
+	replay.RemoteAddr = "127.0.0.1:12345"
+	replay.Header.Set("Stripe-Signature", stripeTestSignature("whsec_testsecret", time.Now().Unix(), payload))
+	wReplay := httptest.NewRecorder()
+	h.ServeHTTP(wReplay, replay)
+	if wReplay.Code != 200 {
+		t.Fatalf("replayed webhook must still 200, got %d", wReplay.Code)
+	}
+	accMu.Lock()
+	buyer2 := userByID(buyerID)
+	accMu.Unlock()
+	if buyer2.PulseSince != since {
+		t.Fatal("replayed webhook must not re-grant (PulseSince changed)")
+	}
+
+	// 5. Expired timestamp -> 400 (replay protection).
+	stale := httptest.NewRequest("POST", "/api/stripe/webhook", strings.NewReader(string(payload)))
+	stale.RemoteAddr = "127.0.0.1:12345"
+	stale.Header.Set("Stripe-Signature", stripeTestSignature("whsec_testsecret", now-3600, payload))
+	wStale := httptest.NewRecorder()
+	h.ServeHTTP(wStale, stale)
+	if wStale.Code != 400 {
+		t.Fatalf("stale timestamp must 400, got %d", wStale.Code)
+	}
+
+	// 6. customer.subscription.deleted -> Pulse revoked.
+	delPayload := []byte(`{"type":"customer.subscription.deleted","data":{"object":{"customer":"cus_test_1"}}}`)
+	del := httptest.NewRequest("POST", "/api/stripe/webhook", strings.NewReader(string(delPayload)))
+	del.RemoteAddr = "127.0.0.1:12345"
+	del.Header.Set("Stripe-Signature", stripeTestSignature("whsec_testsecret", time.Now().Unix(), delPayload))
+	wDel := httptest.NewRecorder()
+	h.ServeHTTP(wDel, del)
+	if wDel.Code != 200 {
+		t.Fatalf("subscription.deleted must 200, got %d", wDel.Code)
+	}
+	accMu.Lock()
+	buyer3 := userByID(buyerID)
+	accMu.Unlock()
+	if buyer3.PulseTier != "" {
+		t.Fatalf("expected PulseTier revoked after cancellation, got %q", buyer3.PulseTier)
 	}
 }

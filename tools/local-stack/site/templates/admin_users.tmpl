@@ -14,6 +14,7 @@
       <a class="btn ghost sm" href="/u">Users Directory</a>
       <a class="btn ghost sm" href="/admin/google">{{if .GoogleEnabled}}Google Sign-In · On{{else}}Google Sign-In · Set up{{end}}</a>
       <a class="btn ghost sm" href="/admin/mail">{{if .MailConfigured}}Email · On{{else}}Email · Set up{{end}}</a>
+      <a class="btn ghost sm" href="/admin/payments">{{if .StripeEnabled}}Payments · On{{else}}Payments · Set up{{end}}</a>
       {{if .User}}<a class="btn primary sm" href="/u/{{.User.Username}}">My Profile (@{{.User.Username}})</a>{{end}}
     </div>
   </div>

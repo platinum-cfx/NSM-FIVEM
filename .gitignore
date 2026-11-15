@@ -169,3 +169,5 @@ tools/local-stack/accounts.json
 tools/local-stack/forum.json
 tools/local-stack/status.json
 tools/local-stack/hosted/
+stripe_auth.json
+stripe_processed.json

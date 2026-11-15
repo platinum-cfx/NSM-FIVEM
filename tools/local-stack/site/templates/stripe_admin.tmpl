@@ -1,0 +1,84 @@
+{{template "head" .}}
+<section style="max-width:1000px;margin:0 auto;padding:2.5rem 2rem 4rem">
+  <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px">
+    <a class="btn ghost sm" href="/admin/users">&larr; Staff Control Panel</a>
+    <a class="btn ghost sm" href="/u/{{.User.Username}}?tab=pulse" target="_blank" rel="noopener">Open Pulse tab</a>
+  </div>
+  <div style="display:inline-flex;align-items:center;gap:8px;padding:4px 12px;border-radius:999px;background:rgba(47,123,255,0.16);border:1px solid rgba(47,123,255,0.42);color:#60a5fa;font-size:0.76rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px">
+    &#128176; AFX Administration
+  </div>
+  <h1 style="margin:0;font-size:2rem;font-weight:800;letter-spacing:-0.02em">Payments (Stripe)</h1>
+  <p class="muted" style="margin:6px 0 22px;font-size:0.95rem;max-width:70ch">
+    Lets people really buy AFX Pulse tiers with a card, Apple Pay, or Google Pay. Paste the three
+    values from your Stripe Dashboard here; they are saved on this server and take effect immediately.
+    Card details never touch this server — buyers pay on Stripe's secure checkout page.
+  </p>
+
+  {{if .Msg}}<div style="margin-bottom:1.25rem;padding:12px 16px;border-radius:10px;background:rgba(16,185,129,0.16);border:1px solid rgba(16,185,129,0.45);color:#a7f3d0;font-weight:600">&#10003; {{.Msg}}</div>{{end}}
+  {{if .Error}}<div style="margin-bottom:1.25rem;padding:12px 16px;border-radius:10px;background:rgba(239,68,68,0.16);border:1px solid rgba(239,68,68,0.45);color:#fecaca;font-weight:600">&#9888; {{.Error}}</div>{{end}}
+
+  <div style="display:flex;align-items:center;gap:12px;padding:14px 18px;border-radius:12px;margin-bottom:22px;border:1px solid {{if .Enabled}}rgba(16,185,129,0.5);background:rgba(16,185,129,0.12){{else}}rgba(239,68,68,0.45);background:rgba(239,68,68,0.1){{end}}">
+    <span style="font-size:1.4rem">{{if .Enabled}}&#9989;{{else}}&#9940;{{end}}</span>
+    <div>
+      <div style="font-weight:800;color:#fff">{{if .Enabled}}Payments are ON ({{.Mode}} mode){{else}}Payments are OFF{{end}}</div>
+      <div class="muted" style="font-size:0.85rem">
+        {{if .Enabled}}Keys loaded from: <code>{{.Source}}</code> &middot; secret key <code>{{.KeyTail}}</code>
+          &middot; publishable key {{if .PublishableSet}}set{{else}}<strong style="color:#fca5a5">missing</strong>{{end}}
+          &middot; webhook secret {{if .WebhookSet}}set{{else}}<strong style="color:#fca5a5">missing — purchases will not activate until this is set</strong>{{end}}
+        {{else}}The Pulse Subscribe buttons stay disabled ("Coming Soon") until keys are saved below.{{end}}
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="padding:22px;border-radius:14px;margin-bottom:22px">
+    <h2 style="margin:0 0 4px;font-size:1.12rem">Stripe keys</h2>
+    <p class="muted" style="margin:0 0 16px;font-size:0.86rem">From the Stripe Dashboard &rarr; Developers &rarr; API keys. Start with <strong>test mode</strong> keys, then swap to live keys when you're ready to take real money.</p>
+    <form method="post" action="/admin/payments">
+      <input type="hidden" name="action" value="save">
+      <label class="muted" style="display:block;font-size:0.82rem;font-weight:700;margin-bottom:6px">Publishable key</label>
+      <input class="inp" type="text" name="publishable_key" autocomplete="off" spellcheck="false"
+             placeholder="pk_test_..." style="width:100%;margin-bottom:14px">
+      <label class="muted" style="display:block;font-size:0.82rem;font-weight:700;margin-bottom:6px">Secret key</label>
+      <input class="inp" type="password" name="secret_key" autocomplete="new-password" spellcheck="false"
+             placeholder="sk_test_..." style="width:100%;margin-bottom:14px" required>
+      <label class="muted" style="display:block;font-size:0.82rem;font-weight:700;margin-bottom:6px">Webhook signing secret</label>
+      <input class="inp" type="password" name="webhook_secret" autocomplete="new-password" spellcheck="false"
+             placeholder="whsec_..." style="width:100%;margin-bottom:16px">
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn primary" type="submit">Save &amp; enable payments</button>
+      </div>
+    </form>
+    {{if .SavedExists}}
+    <form method="post" action="/admin/payments" style="margin-top:12px">
+      <input type="hidden" name="action" value="clear">
+      <button class="btn ghost sm" type="submit">Remove saved keys</button>
+    </form>
+    {{end}}
+  </div>
+
+  <div class="card" style="padding:22px;border-radius:14px;margin-bottom:22px">
+    <h2 style="margin:0 0 10px;font-size:1.12rem">Stripe Dashboard setup</h2>
+    <ol class="muted" style="margin:0;padding-left:20px;font-size:0.9rem;line-height:1.75">
+      <li>Create a free account at <strong>stripe.com</strong> and complete the business details (payouts need a real bank account + ID verification).</li>
+      <li>Turn on <strong>Test mode</strong> (top-left toggle) &rarr; Developers &rarr; <strong>API keys</strong> &rarr; copy the publishable + secret keys into the form above.</li>
+      <li>Developers &rarr; <strong>Webhooks</strong> &rarr; <strong>Add endpoint</strong>: paste this exact URL<br>
+        <code style="display:inline-block;margin-top:6px;padding:6px 10px;border-radius:8px;background:rgba(255,255,255,0.08)">{{.WebhookURL}}</code>
+      </li>
+      <li>Select these two events: <code>checkout.session.completed</code> and <code>customer.subscription.deleted</code>, then create the endpoint.</li>
+      <li>Reveal the <strong>Signing secret</strong> (<code>whsec_...</code>) and paste it into the form above. Without it, payments complete but tiers never activate.</li>
+      <li>Test with card <code>4242 4242 4242 4242</code>, any future expiry, any CVC. Then flip Test mode off, repeat with the live keys, and you're selling for real.</li>
+    </ol>
+    <p class="muted" style="margin:12px 0 0;font-size:0.82rem">Stripe takes a small percentage per sale (e.g. 2.9% + 30&cent; in the US) and pays out to your bank. The site never sees or stores card numbers.</p>
+  </div>
+
+  <div class="card" style="padding:22px;border-radius:14px">
+    <h2 style="margin:0 0 10px;font-size:1.12rem">What buyers get</h2>
+    <ul class="muted" style="margin:0;padding-left:20px;font-size:0.9rem;line-height:1.75">
+      <li><strong>AFX Pulse Core — $4.99/mo</strong>: subscriber badge, GIF avatars, avatar decorations.</li>
+      <li><strong>AFX Pulse Pro — $9.99/mo</strong>: everything in Core + full-page profile colors, moving effects, +1 server upvote.</li>
+      <li><strong>AFX Pulse Sovereign — $19.99/mo</strong>: everything in Pro + +4 server upvotes and the Sovereign badge.</li>
+      <li>Cancel anytime on Stripe's page — the tier is removed automatically when the subscription ends.</li>
+    </ul>
+  </div>
+</section>
+{{template "foot" .}}
