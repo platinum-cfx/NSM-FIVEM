@@ -258,16 +258,32 @@
     var saved = parseInt(localStorage.getItem(key) || '0', 10);
     var host = qs('#reply-control') ? qs('#reply-control').parentNode : null;
     var anchor = qs('.topic-map') || qs('[id^="post-"]');
+    var bar = null;
+    function paintBar(seen) {
+      // Live position: the bar always names the next unread post.
+      if (!bar || !bar.parentNode) return;
+      var next = seen + 1;
+      var span = bar.querySelector('span');
+      var btn = bar.querySelector('button');
+      if (span) span.innerHTML = 'Continue from where you left off &mdash; <b>post #' + next + '</b> of ' + max;
+      if (btn) btn.textContent = 'Jump to post #' + next;
+      bar.dataset.next = next;
+    }
     if (saved > 0 && saved < max && anchor && !qs('.nsm-leftoff')) {
-      var bar = document.createElement('div');
+      bar = document.createElement('div');
       bar.className = 'nsm-leftoff';
       bar.innerHTML =
         '<span>Continue from where you left off &mdash; <b>post #' + (saved + 1) + '</b> of ' + max + '</span>' +
         '<button type="button">Jump to post #' + (saved + 1) + '</button>';
+      bar.dataset.next = saved + 1;
       (anchor.parentNode || document.body).insertBefore(bar, anchor);
       bar.querySelector('button').addEventListener('click', function () {
-        var t = document.getElementById('post-' + (saved + 1));
+        var next = parseInt(bar.dataset.next || '1', 10);
+        var t = document.getElementById('post-' + next);
         if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        // Once jumped, the bar has done its job — take it away.
+        bar.remove();
+        bar = null;
       });
     }
     var tick = function () {
@@ -277,6 +293,7 @@
         if (!isNaN(n) && el.getBoundingClientRect().top < window.innerHeight * 0.65 && n > seen) seen = n;
       });
       if (seen > 0) localStorage.setItem(key, String(seen));
+      paintBar(seen);
     };
     var tmr = null;
     on(window, 'scroll', function () {
@@ -452,4 +469,90 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', reinit);
     else reinit();
   }
+})();
+
+// ============================================================================
+// Header notification bell: dropdown of recent notifications (no navigation).
+// ============================================================================
+(function () {
+  'use strict';
+  function initBell() {
+    var btn = document.getElementById('nsm-bell-btn');
+    var dd = document.getElementById('nsm-bell-dropdown');
+    var list = document.getElementById('nsm-bell-list');
+    if (!btn || !dd || !list) return;
+    function close() { dd.hidden = true; btn.setAttribute('aria-expanded', 'false'); }
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+    function render(items) {
+      if (!items.length) {
+        list.innerHTML = '<div class="nsm-bell-empty">No notifications yet.</div>';
+        return;
+      }
+      list.innerHTML = items.slice(0, 12).map(function (n) {
+        var href = n.url || '#';
+        return '<a class="nsm-bell-item' + (n.unread ? ' unread' : '') + '" href="' + esc(href) + '">' +
+          '<span class="t">' + esc(n.title || 'Notification') + '</span>' +
+          (n.excerpt ? '<span class="e">' + esc(n.excerpt) + '</span>' : '') +
+          '</a>';
+      }).join('');
+    }
+    function load() {
+      list.innerHTML = '<div class="nsm-bell-empty">Loading…</div>';
+      fetch('/api/notifications', { cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) { render(d && d.notifications ? d.notifications : []); })
+        .catch(function () { list.innerHTML = '<div class="nsm-bell-empty">Could not load notifications.</div>'; });
+    }
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var opening = dd.hidden;
+      if (opening) { load(); dd.hidden = false; btn.setAttribute('aria-expanded', 'true'); }
+      else close();
+    });
+    dd.addEventListener('click', function (e) { e.stopPropagation(); });
+    document.addEventListener('click', close);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initBell);
+  else initBell();
+  // Re-init after SPA swaps (the header is re-rendered).
+  window.nsmOnSwap && window.nsmOnSwap(function () { initBell(); });
+})();
+
+// ============================================================================
+// Topic watch bell: AJAX toggle so the page never reloads.
+// ============================================================================
+(function () {
+  'use strict';
+  function initWatch() {
+    var form = document.querySelector('.nsm-watch-form');
+    if (!form) return;
+    var btn = form.querySelector('.nsm-watch-btn');
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      fetch(form.action, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
+        body: '{}'
+      })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+          if (!d) return;
+          var watching = !!d.watching;
+          btn.classList.toggle('watching', watching);
+          btn.setAttribute('aria-pressed', watching ? 'true' : 'false');
+          btn.title = watching ? 'Watching this topic — click to stop' : 'Watch this topic for notifications';
+          var svg = btn.querySelector('svg');
+          if (svg) svg.setAttribute('fill', watching ? 'currentColor' : 'none');
+        })
+        .catch(function () { form.submit(); });
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initWatch);
+  else initWatch();
+  window.nsmOnSwap && window.nsmOnSwap(initWatch);
 })();

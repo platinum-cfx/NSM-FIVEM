@@ -678,8 +678,10 @@ func buildMux() *http.ServeMux {
 	mux.HandleFunc("GET /forum/t/{id}", forumTopicPage)
 	mux.HandleFunc("POST /forum/t/{id}/reply", forumReplyTopic)
 	mux.HandleFunc("POST /forum/t/{id}/like/{postId}", forumLikePost)
+	mux.HandleFunc("POST /forum/t/{id}/watch", forumWatchTopic)
 	mux.HandleFunc("POST /forum/t/{id}/mod/{action}", forumModerateTopic)
 	mux.HandleFunc("GET /api/forum/realtime", serveForumRealtimeJSON)
+	mux.HandleFunc("GET /api/notifications", apiNotifications)
 
 	// Keymaster
 	mux.HandleFunc("GET /keymaster", keymasterPage)

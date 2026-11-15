@@ -907,7 +907,7 @@
       window.__nsmTimers = [];
     }
     if (doc.title) {
-      document.title = doc.title;
+      nsmSetTitle(doc.title);
     }
 
     var prevScrollY = window.scrollY;
@@ -1468,6 +1468,54 @@
 })();
 
 // ============================================================================
+// Browser-tab title with the unread-notification count (Discord-style).
+// "(3) AFX Forum", "1k …", capped at "9k+". The count is refreshed from the
+// API so the tab stays honest without a reload.
+// ============================================================================
+var __nsmBaseTitle = document.title || '';
+var __nsmNotifCount = 0;
+function nsmFormatCount(n) {
+  if (n <= 0) return '';
+  if (n < 1000) return String(n);
+  if (n >= 9000) return '9k+';
+  return Math.floor(n / 1000) + 'k';
+}
+function nsmSetTitle(base) {
+  if (base) __nsmBaseTitle = base;
+  var c = nsmFormatCount(__nsmNotifCount);
+  document.title = c ? '(' + c + ') ' + __nsmBaseTitle : __nsmBaseTitle;
+}
+function nsmRefreshNotifCount() {
+  fetch('/api/notifications', { cache: 'no-store' })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (d) {
+      if (!d || !d.notifications) return;
+      var n = 0;
+      for (var i = 0; i < d.notifications.length; i++) if (d.notifications[i].unread) n++;
+      __nsmNotifCount = n;
+      nsmSetTitle();
+      var badge = document.getElementById('nsm-bell-badge');
+      if (badge) badge.textContent = n;
+      var dot = document.querySelector('.nsm-logo-dot');
+      if (dot && n === 0) dot.remove();
+    })
+    .catch(function () {});
+}
+(function () {
+  'use strict';
+  // Seed from the server-rendered badge, then keep it live.
+  var b = document.getElementById('nsm-bell-badge');
+  if (b) __nsmNotifCount = parseInt(b.textContent, 10) || 0;
+  nsmSetTitle();
+  setInterval(nsmRefreshNotifCount, 20000);
+  window.nsmOnSwap && window.nsmOnSwap(function () {
+    var nb = document.getElementById('nsm-bell-badge');
+    __nsmNotifCount = nb ? (parseInt(nb.textContent, 10) || 0) : 0;
+    nsmSetTitle();
+  });
+})();
+
+// ============================================================================
 // Forum sidebar toggle (three-line button) — desktop collapse + mobile drawer.
 // The hidden state is persisted in localStorage so it survives navigation
 // (clicking announcements, a post, a category…) instead of popping back open.
@@ -1490,10 +1538,10 @@ function nsmToggleSidebar(btn) {
   }
 }
 
-// Restore the saved sidebar state on every page that has the forum sidebar
-// (forums, topics, profiles). Runs after the DOM is parsed (script at </body>).
-(function () {
-  'use strict';
+// Apply the saved sidebar state to whatever sidebar is in the DOM right now.
+// Called on first load AND after every SPA swap, so the state is correct the
+// instant the new page paints — no flash of the sidebar popping in and out.
+function nsmApplySidebarState() {
   var sb = document.getElementById('d-sidebar');
   if (!sb) return;
   try {
@@ -1513,9 +1561,17 @@ function nsmToggleSidebar(btn) {
       if (onCategory || saved !== '0') {
         sb.classList.add('collapsed');
         if (btn) btn.setAttribute('aria-expanded', 'false');
+      } else {
+        sb.classList.remove('collapsed');
+        if (btn) btn.setAttribute('aria-expanded', 'true');
       }
     }
   } catch (e) {}
+}
+(function () {
+  'use strict';
+  nsmApplySidebarState();
+  window.nsmOnSwap && window.nsmOnSwap(nsmApplySidebarState);
 })();
 
 // ============================================================================

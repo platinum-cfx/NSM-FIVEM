@@ -8,10 +8,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/v093k/style.css">
-  <link rel="stylesheet" href="/css/v093k/discourse-glass.css">
-  <link rel="stylesheet" href="/css/v093k/forum-festive.css">
-  <link rel="stylesheet" href="/css/v093k/forum-ux.css">
+  <link rel="stylesheet" href="/css/v093l/style.css">
+  <link rel="stylesheet" href="/css/v093l/discourse-glass.css">
+  <link rel="stylesheet" href="/css/v093l/forum-festive.css">
+  <link rel="stylesheet" href="/css/v093l/forum-ux.css">
 </head>
 <body
   class="dc-ember-body user-summary-page user-full-themed-page fx-effect-{{.Profile.EffectiveProfileEffect}}"
@@ -176,11 +176,7 @@
             >
               <div class="user-profile-banner-shine"></div>
               <div class="user-profile-banner-fx"></div>
-              {{if .Profile.HasPulse}}
-              <div class="d-pulse-banner-tag">
-                <span>&#9889; {{.Profile.EffectivePulseTierLabel}}</span>
-              </div>
-              {{end}}
+
             </div>
 
             <div class="details">
@@ -231,9 +227,9 @@
 
                   <img alt="{{.Profile.EffectiveDisplayName}}" width="120" height="120" src="{{.Profile.AvatarPath}}" class="avatar" id="live-profile-avatar">
                   {{if .Profile.IsFounderAccount}}
-                  <div class="avatar-flair flair-founder" title="NSM Sovereign Founder">&#9813;</div>
+                  <div class="avatar-flair flair-verified" title="Verified — NSM Founder"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1.2 14.2-3.6-3.6 1.4-1.4 2.2 2.2 4.6-4.6 1.4 1.4-6 6z"/></svg></div>
                   {{else if or (eq .Profile.Role "admin") (eq .Profile.Role "staff")}}
-                  <div class="avatar-flair" title="AFX Platform Staff">&#9733;</div>
+                  <div class="avatar-flair flair-staff" title="AFX Platform Staff"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-1 6h2v6h-2V7zm0 8h2v2h-2v-2z"/></svg></div>
                   {{else if .Profile.HasPartnerBadge}}
                   <div class="avatar-flair flair-partner" title="AFX Partnered Server Owner">&#8734;</div>
                   {{end}}
@@ -245,7 +241,7 @@
                     <div class="username user-profile-names__primary">
                       <span id="live-profile-display-name">{{.Profile.EffectiveDisplayName}}</span>
                       {{if .Profile.IsFounderAccount}}
-                      <span class="d-role-tag role-founder" title="NSM Founder &amp; Sovereign Owner">&#9813; FOUNDER</span>
+                      <span class="d-role-tag role-founder" title="Verified — NSM Founder"><svg viewBox="0 0 24 24" fill="currentColor" style="width:12px;height:12px;vertical-align:-1px"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1.2 14.2-3.6-3.6 1.4-1.4 2.2 2.2 4.6-4.6 1.4 1.4-6 6z"/></svg> FOUNDER</span>
                       {{else if eq .Profile.Role "admin"}}
                       <span class="d-role-tag role-admin">ADMIN</span>
                       {{else if eq .Profile.Role "staff"}}
@@ -254,9 +250,7 @@
                       {{if .Profile.HasPartnerBadge}}
                       <span class="d-role-tag role-partner" title="Official AFX Partner">&#8734; PARTNER</span>
                       {{end}}
-                      {{if .Profile.HasPulse}}
-                      <span class="d-role-tag role-pulse" title="{{.Profile.EffectivePulseTierLabel}}">&#9889; {{.Profile.EffectivePulseTier}}</span>
-                      {{end}}
+
                     </div>
                     <div class="full-name user-profile-names__secondary" id="live-profile-handle">@{{.Profile.Username}}</div>
                     <div class="user-profile-names__title">
@@ -461,11 +455,13 @@
                       </form>
                     </li>
                     {{end}}
+                    {{if .IsOwnProfile}}
                     <li>
                       <a href="/keymaster" class="d-btn d-btn-default">
                         <span>AFX Portal</span>
                       </a>
                     </li>
+                    {{end}}
                   </ul>
                 </section>
               </div>
@@ -496,7 +492,7 @@
                   <div>
                     <dt class="groups">Membership</dt>
                     <dd class="groups">
-                      <span><a href="/u/{{.Profile.Username}}?tab=pulse" class="group-link">{{.Profile.EffectivePulseTierLabel}}</a></span>
+
                       {{if .Profile.HasPartnerBadge}}<span> &middot; <a href="/u/{{.Profile.Username}}?tab=badges" class="group-link">afx_partner</a></span>{{end}}
                     </dd>
                   </div>
@@ -521,12 +517,14 @@
                     <span>Activity</span>
                   </a>
                 </li>
+                {{if .IsOwnProfile}}
                 <li>
                   <a href="/u/{{.Profile.Username}}?tab=notifications" class="{{if eq .Tab "notifications"}}active{{end}}">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
                     <span>Notifications ({{len .Notifications}})</span>
                   </a>
                 </li>
+                {{end}}
                 <li>
                   <a href="/u/{{.Profile.Username}}?tab=messages" class="{{if eq .Tab "messages"}}active{{end}}">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
@@ -986,7 +984,9 @@
                         <button type="submit" class="d-btn d-btn-primary d-btn-theme" style="width:100%">Authorize Waiting NSM.exe Client</button>
                       </form>
                       <a href="/user-api-key/new" class="d-btn d-btn-default">Open Client Auth Page</a>
+                      {{if .IsOwnProfile}}
                       <a href="/keymaster" class="d-btn d-btn-default">Manage Server Keys (AFX Portal)</a>
+                      {{end}}
                     </div>
                   </div>
 
@@ -2008,8 +2008,8 @@
       window.history.replaceState(null, '', '/u/{{.Profile.Username}}?tab={{.Tab}}');
     }
   </script>
-  <script src="/js/v093k/main.js"></script>
-  <script src="/js/v093k/forum-ux.js"></script>
-  <script src="/js/v093k/forum-festive.js"></script>
+  <script src="/js/v093l/main.js"></script>
+  <script src="/js/v093l/forum-ux.js"></script>
+  <script src="/js/v093l/forum-festive.js"></script>
 </body>
 </html>

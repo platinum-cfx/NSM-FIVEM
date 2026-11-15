@@ -68,6 +68,7 @@ type User struct {
 	ProfileViews     int      `json:"profileViews,omitempty"`
 	ProfileViewedBy  []string `json:"profileViewedBy,omitempty"`
 	TopicsViewed     []int64  `json:"topicsViewed,omitempty"`
+	WatchedTopics    []int64  `json:"watchedTopics,omitempty"`
 	PostsRead        int      `json:"postsRead,omitempty"`
 	DaysVisitedCount int      `json:"daysVisitedCount,omitempty"`
 	LastVisitDay     string   `json:"lastVisitDay,omitempty"`
@@ -796,6 +797,35 @@ func newSession(userID int64) string {
 	tok := hex.EncodeToString(b)
 	acc.Sessions[tok] = Session{UserID: userID, Expires: time.Now().Add(30 * 24 * time.Hour).Unix()}
 	return tok
+}
+
+// apiNotifications returns the current user's notifications (newest first) for
+// the header bell dropdown. Visiting the profile notifications tab marks them
+// read; this endpoint does not.
+func apiNotifications(w http.ResponseWriter, r *http.Request) {
+	u := currentUser(r)
+	if u == nil {
+		sendJSON(w, http.StatusUnauthorized, map[string]interface{}{"ok": false})
+		return
+	}
+	accMu.Lock()
+	var out []UserNotification
+	if acc != nil {
+		for _, n := range acc.Notifications {
+			if n.UserID == u.ID || strings.EqualFold(n.Username, u.Username) {
+				out = append(out, n)
+			}
+		}
+	}
+	accMu.Unlock()
+	// newest first
+	for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
+		out[i], out[j] = out[j], out[i]
+	}
+	if out == nil {
+		out = []UserNotification{}
+	}
+	sendJSON(w, http.StatusOK, map[string]interface{}{"ok": true, "notifications": out})
 }
 
 // unreadNotificationCount returns how many unread notifications the user has.
@@ -2982,6 +3012,7 @@ func buildDiscourseProfileData(targetCopy *User, cur *User, tab, msg, errMsg str
 		"Title":                  targetCopy.EffectiveDisplayName() + " (@" + targetCopy.Username + ") - AFX Forum",
 		"Page":                   "/forum",
 		"User":                   cur,
+		"IsOwnProfile":           isOwnProfile,
 		"Profile":                targetCopy,
 		"ProfileUser":            targetCopy,
 		"JoinedStr":              joinedStr,

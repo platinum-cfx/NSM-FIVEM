@@ -158,10 +158,10 @@ var defaultCategories = []ForumCategory{
 			{Slug: "discussion", Name: "Community Lounge", Color: "#778ca3"},
 		},
 	},
-	// --- AFX section: FiveM discussion categories (mirror forum.cfx.re) ---
+	// --- AFX section: NSM discussion categories (mirror forum.cfx.re layout) ---
 	{
-		ID: 7, Slug: "fivem-discussion", Section: "AFX", Name: "FiveM Discussion", Color: "#2F7BFF",
-		Description: "General discussion about the FiveM project. No help discussion here.",
+		ID: 7, Slug: "fivem-discussion", Section: "AFX", Name: "NSM Discussion", Color: "#2F7BFF",
+		Description: "General discussion about the NSM project. No help discussion here.",
 		Subcategories: []ForumSubcategory{
 			{Slug: "fivem-discussion", Name: "Platform Suggestions", Color: "#2F7BFF"},
 			{Slug: "fivem-discussion", Name: "Bug Reports", Color: "#ff4757"},
@@ -170,15 +170,15 @@ var defaultCategories = []ForumCategory{
 		},
 	},
 	{
-		ID: 8, Slug: "fivem-support", Section: "AFX", Name: "FiveM Client Support", Color: "#f59e0b",
-		Description: "FiveM won't start? It crashes randomly? That's what the Client Support category is for.",
+		ID: 8, Slug: "fivem-support", Section: "AFX", Name: "NSM Client Support", Color: "#f59e0b",
+		Description: "The NSM client won't start? It crashes randomly? That's what the Client Support category is for.",
 		Subcategories: []ForumSubcategory{
 			{Slug: "fivem-support", Name: "Client Crashes", Color: "#f59e0b"},
 			{Slug: "fivem-support", Name: "Graphics & Performance", Color: "#fa8231"},
 		},
 	},
 	{
-		ID: 9, Slug: "fivem-resource-dev", Section: "AFX", Name: "FiveM Resource Development", Color: "#07baae",
+		ID: 9, Slug: "fivem-resource-dev", Section: "AFX", Name: "NSM Resource Development", Color: "#07baae",
 		Description: "Information and discussion about modifying and developing resources goes in Resource Development & Modding.",
 		Subcategories: []ForumSubcategory{
 			{Slug: "fivem-resource-dev", Name: "Discussion", Color: "#07baae"},
@@ -186,7 +186,7 @@ var defaultCategories = []ForumCategory{
 		},
 	},
 	{
-		ID: 10, Slug: "fivem-server-dev", Section: "AFX", Name: "FiveM Server Development", Color: "#8b5cf6",
+		ID: 10, Slug: "fivem-server-dev", Section: "AFX", Name: "NSM Server Development", Color: "#8b5cf6",
 		Description: "Server Development is the place for discussion on setting up, configuring or expanding your server.",
 		Subcategories: []ForumSubcategory{
 			{Slug: "fivem-server-dev", Name: "Server Discussion", Color: "#8b5cf6"},
@@ -198,7 +198,7 @@ var defaultCategories = []ForumCategory{
 		},
 	},
 	{
-		ID: 11, Slug: "fivem-releases", Section: "AFX", Name: "FiveM Releases", Color: "#e7064f",
+		ID: 11, Slug: "fivem-releases", Section: "AFX", Name: "NSM Releases", Color: "#e7064f",
 		Description: "The place for sharing creations such as scripts, maps, vehicles and more. Please review the rules before posting.",
 		Subcategories: []ForumSubcategory{
 			{Slug: "fivem-releases", Name: "Scripts & Resources", Color: "#e7064f"},
@@ -207,8 +207,8 @@ var defaultCategories = []ForumCategory{
 		},
 	},
 	{
-		ID: 12, Slug: "fivem-snapmatic", Section: "AFX", Name: "FiveM Snapmatic", Color: "#00a8cc",
-		Description: "A category for the FiveM Snapmatic gallery upload.",
+		ID: 12, Slug: "fivem-snapmatic", Section: "AFX", Name: "NSM Snapmatic", Color: "#00a8cc",
+		Description: "A category for the NSM Snapmatic gallery upload.",
 		Subcategories: []ForumSubcategory{
 			{Slug: "fivem-snapmatic", Name: "Screenshots", Color: "#00a8cc"},
 			{Slug: "fivem-snapmatic", Name: "Videos", Color: "#56d4e8"},
@@ -923,6 +923,7 @@ func forumTopicPage(w http.ResponseWriter, r *http.Request) {
 		av := "/avatars/u/" + url.PathEscape(p.AuthorUsername) + "/96.png"
 		dn := p.AuthorUsername
 		role := "user"
+		isFounder := false
 		title := "NSM Community Member"
 		var discord, github, githubURL, steam, steamURL, website, location, bio, signature, bannerColor string
 		bannerColor = "#1e293b"
@@ -930,6 +931,7 @@ func forumTopicPage(w http.ResponseWriter, r *http.Request) {
 			av = pu.AvatarPath()
 			dn = pu.EffectiveDisplayName()
 			role = pu.Role
+			isFounder = pu.IsFounderAccount()
 			title = pu.EffectiveTitle()
 			discord = pu.DiscordTag
 			github = pu.GitHubHandle()
@@ -968,6 +970,7 @@ func forumTopicPage(w http.ResponseWriter, r *http.Request) {
 			"AuthorDisplay":   dn,
 			"AuthorAvatar":    av,
 			"AuthorRole":      role,
+			"AuthorIsFounder": isFounder,
 			"AuthorTitle":     title,
 			"AuthorDiscord":   discord,
 			"AuthorGitHub":    github,
@@ -1000,9 +1003,19 @@ func forumTopicPage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	watching := false
+	if u != nil {
+		for _, id := range u.WatchedTopics {
+			if id == found.ID {
+				watching = true
+				break
+			}
+		}
+	}
 	renderPage(w, r, "forum_topic.tmpl", map[string]interface{}{
 		"Title":           found.Title + " - AFX Forum",
 		"Page":            "/forum",
+		"Watching":        watching,
 		"Topic":           found,
 		"Category":        cat,
 		"Posts":           postsView,
@@ -1064,6 +1077,44 @@ func forumReplyTopic(w http.ResponseWriter, r *http.Request) {
 	}
 
 	http.Redirect(w, r, "/forum/t/"+strconv.FormatInt(id, 10)+"#post-bottom", http.StatusSeeOther)
+}
+
+// forumWatchTopic toggles whether the current user watches a topic (the bell
+// on the topic timeline). Watching means new replies notify them. Returns the
+// new state as JSON for the AJAX toggle, or redirects for plain form posts.
+func forumWatchTopic(w http.ResponseWriter, r *http.Request) {
+	u := currentUser(r)
+	topicID, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if u == nil {
+		http.Redirect(w, r, "/login?next="+url.QueryEscape("/forum/t/"+strconv.FormatInt(topicID, 10)), http.StatusSeeOther)
+		return
+	}
+	accMu.Lock()
+	target := userByID(u.ID)
+	watching := false
+	if target != nil {
+		idx := -1
+		for i, id := range target.WatchedTopics {
+			if id == topicID {
+				idx = i
+				break
+			}
+		}
+		if idx >= 0 {
+			target.WatchedTopics = append(target.WatchedTopics[:idx], target.WatchedTopics[idx+1:]...)
+		} else {
+			target.WatchedTopics = append(target.WatchedTopics, topicID)
+			watching = true
+		}
+		target.UpdatedAt = time.Now().UnixMilli()
+		saveAccountsLocked()
+	}
+	accMu.Unlock()
+	if wantsJSONResponse(r) || strings.Contains(strings.ToLower(r.Header.Get("Content-Type")), "json") {
+		sendJSON(w, http.StatusOK, map[string]interface{}{"ok": true, "watching": watching})
+		return
+	}
+	http.Redirect(w, r, "/forum/t/"+strconv.FormatInt(topicID, 10), http.StatusSeeOther)
 }
 
 func forumLikePost(w http.ResponseWriter, r *http.Request) {

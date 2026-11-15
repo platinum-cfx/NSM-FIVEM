@@ -8,10 +8,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/v093k/style.css">
-  <link rel="stylesheet" href="/css/v093k/discourse-glass.css">
-  <link rel="stylesheet" href="/css/v093k/forum-festive.css">
-  <link rel="stylesheet" href="/css/v093k/forum-ux.css">
+  <link rel="stylesheet" href="/css/v093l/style.css">
+  <link rel="stylesheet" href="/css/v093l/discourse-glass.css">
+  <link rel="stylesheet" href="/css/v093l/forum-festive.css">
+  <link rel="stylesheet" href="/css/v093l/forum-ux.css">
 </head>
 <body class="dc-ember-body archetype-regular">
   <!-- Discourse d-header -->
@@ -46,19 +46,22 @@
         </form>
 
         {{if .User}}
-        <a href="/u/{{.User.Username}}?tab=notifications" class="d-header-bell" title="Notifications{{if gt .UnreadNotifCount 0}} ({{.UnreadNotifCount}} unread){{end}}">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-          {{if gt .UnreadNotifCount 0}}<span class="nsm-bell-badge">{{.UnreadNotifCount}}</span>{{end}}
-        </a>
-        {{if .User.IsStaffOrHigher}}
-        <a href="/admin/users" class="d-btn d-btn-default">Staff</a>
-        {{end}}
+        <div class="nsm-bell-wrap">
+          <button type="button" class="d-header-bell" id="nsm-bell-btn" title="Notifications{{if gt .UnreadNotifCount 0}} ({{.UnreadNotifCount}} unread){{end}}" aria-haspopup="true" aria-expanded="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            {{if gt .UnreadNotifCount 0}}<span class="nsm-bell-badge" id="nsm-bell-badge">{{.UnreadNotifCount}}</span>{{end}}
+          </button>
+          <div class="nsm-bell-dropdown" id="nsm-bell-dropdown" hidden>
+            <div class="nsm-bell-head">Notifications</div>
+            <div class="nsm-bell-list" id="nsm-bell-list"><div class="nsm-bell-empty">Loading…</div></div>
+            <a class="nsm-bell-foot" href="/u/{{.User.Username}}?tab=notifications">View all notifications</a>
+          </div>
+        </div>
         <a href="/u/{{.User.Username}}" class="d-header-user" title="{{.User.EffectiveDisplayName}} (@{{.User.Username}})">
           <img src="{{.User.AvatarPath}}" alt="{{.User.Username}}" class="d-header-avatar">
           <span class="d-header-username">{{.User.EffectiveDisplayName}}</span>
         </a>
-        <a href="/u/{{.User.Username}}?tab=pulse" class="d-btn d-btn-flat d-btn-pulse-pill">&#9889; AFX Pulse</a>
-        <a href="/u/{{.User.Username}}?tab=preferences" class="d-btn d-btn-flat">Preferences</a>
+        <a href="/logout" class="d-btn d-btn-flat" title="Sign Out">Log Out</a>
         {{else}}
         <a href="/register?next=/forum/t/{{.Topic.ID}}" class="d-btn d-btn-primary">Sign Up</a>
         <a href="/login?next=/forum/t/{{.Topic.ID}}" class="d-btn d-btn-default">Log In</a>
@@ -194,8 +197,10 @@
                         <a class="trigger-user-card" href="/u/{{$p.AuthorUsername}}">
                           <img alt="{{$p.AuthorUsername}}" width="45" height="45" src="{{$p.AuthorAvatar}}" class="avatar">
                         </a>
-                        {{if or (eq $p.AuthorRole "owner") (eq $p.AuthorRole "admin") (eq $p.AuthorRole "staff")}}
-                        <div class="avatar-flair" title="AFX Staff">&#9733;</div>
+                        {{if $p.AuthorIsFounder}}
+                        <div class="avatar-flair flair-verified" title="Verified — NSM Founder"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1.2 14.2-3.6-3.6 1.4-1.4 2.2 2.2 4.6-4.6 1.4 1.4-6 6z"/></svg></div>
+                        {{else if or (eq $p.AuthorRole "owner") (eq $p.AuthorRole "admin") (eq $p.AuthorRole "staff")}}
+                        <div class="avatar-flair flair-staff" title="AFX Platform Staff"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-1 6h2v6h-2V7zm0 8h2v2h-2v-2z"/></svg></div>
                         {{end}}
                       </div>
                     </div>
@@ -259,10 +264,12 @@
                               <button type="button" class="widget-button btn-flat share" onclick="navigator.clipboard&&navigator.clipboard.writeText(window.location.origin+'/forum/t/{{$.Topic.ID}}#post-{{$p.PostNumber}}')" title="Copy link to this post">
                                 <svg class="d-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
                               </button>
+                              {{if gt $p.PostNumber 1}}
                               <button type="button" class="widget-button btn-flat post-action-quote" title="Quote this post in your reply">
                                 <svg class="d-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21c3 0 7-1 7-8V5c0-1.25-.75-2-2-2H4c-1.25 0-2 .75-2 2v6c0 1.25.75 2 2 2h1c0 3-1 4-2 4z"/><path d="M15 21c3 0 7-1 7-8V5c0-1.25-.75-2-2-2h-4c-1.25 0-2 .75-2 2v6c0 1.25.75 2 2 2h1c0 3-1 4-2 4z"/></svg>
                                 <span class="d-button-label">Quote</span>
                               </button>
+                              {{end}}
                               <a href="#reply-control" class="widget-button btn-flat reply create" onclick="var ta=document.getElementById('reply-textarea');if(ta)ta.focus()">
                                 <svg class="d-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>
                                 <span class="d-button-label">Reply</span>
@@ -423,9 +430,13 @@
           <div class="timeline-container">
             <div class="topic-timeline">
               <div class="timeline-controls">
-                <button type="button" class="d-btn d-btn-default d-btn-xs" title="Topic notifications">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-                </button>
+                {{if .User}}
+                <form method="post" action="/forum/t/{{.Topic.ID}}/watch" class="nsm-watch-form" style="display:inline">
+                  <button type="submit" class="d-btn d-btn-default d-btn-xs nsm-watch-btn {{if .Watching}}watching{{end}}" title="{{if .Watching}}Watching this topic — click to stop{{else}}Watch this topic for notifications{{end}}" aria-pressed="{{if .Watching}}true{{else}}false{{end}}">
+                    <svg viewBox="0 0 24 24" fill="{{if .Watching}}currentColor{{else}}none{{end}}" stroke="currentColor" stroke-width="2" style="width:14px;height:14px"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                  </button>
+                </form>
+                {{end}}
               </div>
               <div class="timeline-scrollarea-wrapper">
                 <div class="timeline-date-wrapper">
@@ -478,8 +489,8 @@
     }
     setInterval(pollTopicRealtime, 2500);
   </script>
-  <script src="/js/v093k/main.js"></script>
-  <script src="/js/v093k/forum-ux.js"></script>
-  <script src="/js/v093k/forum-festive.js"></script>
+  <script src="/js/v093l/main.js"></script>
+  <script src="/js/v093l/forum-ux.js"></script>
+  <script src="/js/v093l/forum-festive.js"></script>
 </body>
 </html>

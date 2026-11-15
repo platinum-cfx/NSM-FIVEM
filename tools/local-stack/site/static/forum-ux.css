@@ -296,16 +296,16 @@ nav.post-controls .actions { flex-wrap: nowrap; }
    Topic page: the gray sheet behind the posts is narrower so a little of the
    site background shows around it (topic pages only).
    ========================================================================== */
-body.archetype-regular .d-main-outlet {
+body.dc-ember-body.archetype-regular .d-main-outlet {
   max-width: 1180px;
-  margin-left: auto;
-  margin-right: auto;
+  margin: 14px auto;
 }
 
 /* ==========================================================================
    Topic page: topic-map bubble — stats and avatars must fit, never overflow
    ========================================================================== */
-.topic-map section.map ul { gap: 10px 14px; padding: 10px 14px; }
+.topic-map { max-width: 100%; overflow: hidden; }
+.topic-map section.map ul { gap: 8px 12px; padding: 10px 12px; }
 .topic-map li { min-width: 0; }
 .topic-map li .number,
 .topic-map li .relative-date { white-space: nowrap; }
@@ -313,7 +313,10 @@ body.archetype-regular .d-main-outlet {
 .topic-map li.avatars img.avatar { width: 24px; height: 24px; }
 
 /* Post signature / user title: long text wraps inside its bubble */
-.d-post-signature { overflow-wrap: anywhere; word-break: break-word; }
+.d-post-signature { max-width: 100%; overflow-wrap: anywhere; word-break: break-word; }
+.topic-meta-data { min-width: 0; }
+.topic-meta-data .names { min-width: 0; flex: 1 1 auto; }
+.post-infos { flex-shrink: 0; }
 .topic-meta-data .names .user-title { overflow-wrap: anywhere; }
 .topic-meta-data .names { min-width: 0; }
 .topic-meta-data .names .first.username,
@@ -363,3 +366,101 @@ body.archetype-regular .d-main-outlet {
   text-align: center;
   border: 2px solid #10131a;
 }
+
+/* ==========================================================================
+   Header notification bell dropdown
+   ========================================================================== */
+.nsm-bell-wrap { position: relative; }
+button.d-header-bell { background: transparent; border: none; cursor: pointer; padding: 0; }
+.nsm-bell-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 340px;
+  max-width: calc(100vw - 32px);
+  background: #171a21;
+  border: 1px solid #2a2f3a;
+  border-radius: 12px;
+  box-shadow: 0 16px 40px rgba(0,0,0,0.5);
+  z-index: 1200;
+  overflow: hidden;
+}
+.nsm-bell-head {
+  padding: 12px 16px;
+  font-weight: 700;
+  font-size: 14px;
+  color: #f0f2f5;
+  border-bottom: 1px solid #262a34;
+}
+.nsm-bell-list { max-height: 340px; overflow-y: auto; }
+.nsm-bell-item {
+  display: block;
+  padding: 11px 16px;
+  border-bottom: 1px solid rgba(255,255,255,0.06);
+  color: #d6dce8;
+  text-decoration: none;
+}
+.nsm-bell-item:hover { background: rgba(255,255,255,0.05); }
+.nsm-bell-item .t { font-weight: 600; font-size: 13.5px; color: #f0f2f5; display: block; }
+.nsm-bell-item .e { font-size: 12.5px; color: #9aa3b2; display: block; margin-top: 2px; }
+.nsm-bell-item.unread { background: rgba(47,123,255,0.10); }
+.nsm-bell-item.unread .t::before {
+  content: "";
+  display: inline-block;
+  width: 7px; height: 7px; border-radius: 50%;
+  background: #2F7BFF; margin-right: 7px; vertical-align: 1px;
+}
+.nsm-bell-empty { padding: 18px 16px; color: #9aa3b2; font-size: 13.5px; text-align: center; }
+.nsm-bell-foot {
+  display: block;
+  padding: 11px 16px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: #7fb3ff;
+  border-top: 1px solid #262a34;
+}
+.nsm-bell-foot:hover { background: rgba(255,255,255,0.04); }
+
+/* ==========================================================================
+   Sidebar scrollbar: bigger grabbable slider, up/down cursor, smooth drag
+   ========================================================================== */
+.sidebar-wrapper {
+  scrollbar-width: thin;
+  scrollbar-color: #3a4152 transparent;
+  scroll-behavior: smooth;
+}
+.sidebar-wrapper::-webkit-scrollbar { width: 12px; }
+.sidebar-wrapper::-webkit-scrollbar-track { background: transparent; }
+.sidebar-wrapper::-webkit-scrollbar-thumb {
+  background: #3a4152;
+  border-radius: 8px;
+  border: 2px solid #13151a;
+  cursor: ns-resize;
+}
+.sidebar-wrapper::-webkit-scrollbar-thumb:hover { background: #4a5266; }
+.sidebar-wrapper::-webkit-scrollbar-thumb:active { background: #5a6478; cursor: ns-resize; }
+
+/* ==========================================================================
+   Verified (founder) + staff avatar flairs — green check / shield badge
+   ========================================================================== */
+.avatar-flair.flair-verified {
+  background: #22c55e !important;
+  color: #ffffff !important;
+}
+.avatar-flair.flair-verified svg { width: 12px; height: 12px; }
+.avatar-flair.flair-staff {
+  background: #2F7BFF !important;
+  color: #ffffff !important;
+}
+.avatar-flair.flair-staff svg { width: 11px; height: 11px; }
+.user-main .about .details .user-profile-avatar .avatar-flair.flair-verified svg { width: 17px; height: 17px; }
+.user-main .about .details .user-profile-avatar .avatar-flair.flair-staff svg { width: 16px; height: 16px; }
+
+/* Topic watch bell: solid/filled while watching */
+.nsm-watch-btn.watching {
+  background: #2F7BFF !important;
+  border-color: #2F7BFF !important;
+  color: #ffffff !important;
+}
+.nsm-watch-btn.watching svg { fill: currentColor; }
