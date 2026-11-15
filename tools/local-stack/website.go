@@ -123,10 +123,13 @@ func renderPage(w http.ResponseWriter, r *http.Request, name string, data map[st
 	data["GoogleEnabled"] = googleEnabled()
 	data["Year"] = time.Now().Year()
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	// Pages are per-user and change with every deploy — a cached HTML copy
-	// served on link clicks hides new stylesheets (effects "need a reload"),
-	// and shared proxies must never reuse one user's page for another.
-	w.Header().Set("Cache-Control", "private, no-cache, must-revalidate")
+	// Pages are per-user and change with every deploy — no cache anywhere may
+	// keep a copy, or link clicks serve yesterday's page until a manual
+	// reload (the "need to reload to see it" bug). no-store plus the legacy
+	// pragmas covers browsers and older proxies alike.
+	w.Header().Set("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
+	w.Header().Set("Pragma", "no-cache")
+	w.Header().Set("Expires", "0")
 	w.Header().Set("Vary", "Cookie")
 	if err := tmpl.ExecuteTemplate(w, name, data); err != nil {
 		log.Printf("template %s: %v", name, err)
@@ -542,17 +545,37 @@ func staticCache(h http.Handler) http.Handler {
 	})
 }
 
+// versionedStatic serves a static tree accepting optional per-build PATH
+// segments (/css/v093e/style.css -> /css/style.css). The version lives in
+// the path because some reverse proxies key their caches by path and ignore
+// query strings and cache headers — path versioning guarantees each build
+// fetches fresh bytes instead of a stale cached copy.
+func versionedStatic(prefix string, fsys fs.FS) http.Handler {
+	fileH := http.StripPrefix(prefix, http.FileServer(http.FS(fsys)))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rest := strings.TrimPrefix(r.URL.Path, prefix)
+		if i := strings.IndexByte(rest, '/'); i > 0 && strings.HasPrefix(rest[:i], "v") {
+			r2 := r.Clone(r.Context())
+			r2.URL.Path = prefix + rest[i+1:]
+			staticCache(fileH).ServeHTTP(w, r2)
+			return
+		}
+		staticCache(fileH).ServeHTTP(w, r)
+	})
+}
+
 func buildMux() *http.ServeMux {
 	mux := http.NewServeMux()
 	registerUIRoutes(mux)
 
-	// static — asset URLs carry ?v= cache-busting, so versioned requests can
-	// be cached hard while bare URLs stay short-lived
+	// static — assets are addressed with per-build versioned PATHS
+	// (/css/v093e/style.css) so path-keyed proxy caches can never serve a
+	// stale mix of stylesheets
 	static, _ := fs.Sub(siteFS, "site/static")
-	mux.Handle("/css/", staticCache(http.StripPrefix("/css/", http.FileServer(http.FS(static)))))
-	mux.Handle("/js/", staticCache(http.StripPrefix("/js/", http.FileServer(http.FS(static)))))
-	mux.Handle("/img/", staticCache(http.StripPrefix("/img/", http.FileServer(http.FS(static)))))
-	mux.Handle("/static/", staticCache(http.StripPrefix("/static/", http.FileServer(http.FS(static)))))
+	mux.Handle("/css/", versionedStatic("/css/", static))
+	mux.Handle("/js/", versionedStatic("/js/", static))
+	mux.Handle("/img/", versionedStatic("/img/", static))
+	mux.Handle("/static/", versionedStatic("/static/", static))
 
 	// pages
 	mux.HandleFunc("GET /{$}", homePage)

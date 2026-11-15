@@ -2683,22 +2683,29 @@ func TestPagesAreNeverCachedOnNavigation(t *testing.T) {
 		t.Fatalf("/forum status = %d", w.Code)
 	}
 	cc := w.Header().Get("Cache-Control")
-	if !strings.Contains(cc, "no-cache") || !strings.Contains(cc, "private") {
-		t.Fatalf("HTML Cache-Control = %q, want private + no-cache", cc)
+	if !strings.Contains(cc, "no-store") || !strings.Contains(cc, "no-cache") {
+		t.Fatalf("HTML Cache-Control = %q, want no-store + no-cache", cc)
 	}
 	if !strings.Contains(w.Header().Get("Vary"), "Cookie") {
 		t.Fatalf("Vary = %q, want Cookie", w.Header().Get("Vary"))
 	}
-	w2 := request(h, "GET", "/css/style.css?v=1", "")
+	w2 := request(h, "GET", "/css/v093e/style.css", "")
 	if w2.Code != 200 {
-		t.Fatalf("style.css status = %d", w2.Code)
+		t.Fatalf("versioned-path style.css status = %d", w2.Code)
 	}
 	cc2 := w2.Header().Get("Cache-Control")
 	if !strings.Contains(cc2, "must-revalidate") || strings.Contains(cc2, "immutable") {
 		t.Fatalf("static Cache-Control = %q, want short-lived + must-revalidate (never immutable: path-keyed proxies pin stale CSS)", cc2)
 	}
 	w3 := request(h, "GET", "/css/style.css", "")
+	if w3.Code != 200 {
+		t.Fatalf("plain-path style.css status = %d", w3.Code)
+	}
 	if strings.Contains(w3.Header().Get("Cache-Control"), "immutable") {
 		t.Fatalf("unversioned static must not be immutable: %q", w3.Header().Get("Cache-Control"))
+	}
+	// the versioned path must serve the exact same asset bytes as the plain path
+	if w2.Body.Len() != w3.Body.Len() {
+		t.Fatalf("versioned path served %d bytes, plain path %d — version stripping is broken", w2.Body.Len(), w3.Body.Len())
 	}
 }
