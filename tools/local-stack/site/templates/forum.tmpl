@@ -8,17 +8,17 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/v093l/style.css">
-  <link rel="stylesheet" href="/css/v093l/discourse-glass.css">
-  <link rel="stylesheet" href="/css/v093l/forum-festive.css">
-  <link rel="stylesheet" href="/css/v093l/forum-ux.css">
+  <link rel="stylesheet" href="/css/v093m/style.css">
+  <link rel="stylesheet" href="/css/v093m/discourse-glass.css">
+  <link rel="stylesheet" href="/css/v093m/forum-festive.css">
+  <link rel="stylesheet" href="/css/v093m/forum-ux.css">
 </head>
 <body class="dc-ember-body navigation-categories">
   <!-- Discourse d-header (1:1 forum.cfx.re header) -->
   <header class="d-header">
     <div class="d-header-wrap">
       <div class="d-header-left">
-        <button type="button" class="btn-sidebar-toggle" onclick="nsmToggleSidebar(this)" title="Toggle sidebar" aria-expanded="true">
+        <button type="button" class="btn-sidebar-toggle" onclick="nsmToggleSidebar(this)" title="Toggle sidebar" aria-expanded="false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
         </button>
         <a href="/" class="d-logo-link">
@@ -74,7 +74,7 @@
   <!-- Main Discourse Outlet Wrapper (Sidebar + Main Outlet) -->
   <div id="main-outlet-wrapper" class="d-outlet-wrapper">
     <!-- Left Discourse Sidebar (1:1 forum.cfx.re sidebar) -->
-    <aside id="d-sidebar" class="sidebar-wrapper">
+    <aside id="d-sidebar" class="sidebar-wrapper collapsed">
       <div class="sidebar-sections">
         <div class="sidebar-section">
           <ul class="sidebar-section-content">
@@ -393,6 +393,7 @@
                 <div class="topic-poster">
                   <a href="/u/{{.AuthorUsername}}" title="@{{.AuthorUsername}}" class="trigger-user-card">
                     <img alt="{{.AuthorUsername}}" width="45" height="45" src="{{.AuthorAvatar}}" class="avatar">
+                    {{if .AuthorIsFounder}}<span class="nsm-verified-badge" title="Verified — NSM Founder"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M23 12l-2.44-2.78.34-3.68-3.61-.82-1.89-3.18L12 3 8.6 1.54 6.71 4.72l-3.61.81.34 3.68L1 12l2.44 2.78-.34 3.69 3.61.82 1.89 3.18L12 21l3.4 1.46 1.89-3.18 3.61-.81-.34-3.68L23 12zM10.6 15.6l-3-3 1.41-1.41L10.6 12.8l5.19-5.19L17.2 9l-6.6 6.6z"/></svg></span>{{end}}
                   </a>
                 </div>
                 <div class="main-link">
@@ -530,8 +531,8 @@
     }
     setInterval(pollForumRealtime, 2500);
   </script>
-  <script src="/js/v093l/main.js"></script>
-  <script src="/js/v093l/forum-ux.js"></script>
-  <script src="/js/v093l/forum-festive.js"></script>
+  <script src="/js/v093m/main.js"></script>
+  <script src="/js/v093m/forum-ux.js"></script>
+  <script src="/js/v093m/forum-festive.js"></script>
 </body>
 </html>

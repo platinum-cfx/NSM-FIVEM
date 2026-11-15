@@ -623,10 +623,12 @@ func enrichTopicView(t ForumTopic) map[string]interface{} {
 	accMu.Lock()
 	author := findUser(t.AuthorUsername)
 	var authorAvatar, authorDisplay, authorRole string
+	authorIsFounder := false
 	if author != nil {
 		authorAvatar = author.AvatarPath()
 		authorDisplay = author.EffectiveDisplayName()
 		authorRole = author.Role
+		authorIsFounder = author.IsFounderAccount()
 	} else {
 		authorAvatar = "/avatars/u/" + url.PathEscape(t.AuthorUsername) + "/64.png"
 		authorDisplay = t.AuthorUsername
@@ -672,6 +674,7 @@ func enrichTopicView(t ForumTopic) map[string]interface{} {
 		"AuthorDisplay":  authorDisplay,
 		"AuthorAvatar":   authorAvatar,
 		"AuthorRole":     authorRole,
+		"AuthorIsFounder": authorIsFounder,
 		"Pinned":         t.Pinned,
 		"Locked":         t.Locked,
 		"Views":          t.Views,

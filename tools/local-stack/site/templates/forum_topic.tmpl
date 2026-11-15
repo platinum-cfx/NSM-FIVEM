@@ -8,17 +8,17 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/v093l/style.css">
-  <link rel="stylesheet" href="/css/v093l/discourse-glass.css">
-  <link rel="stylesheet" href="/css/v093l/forum-festive.css">
-  <link rel="stylesheet" href="/css/v093l/forum-ux.css">
+  <link rel="stylesheet" href="/css/v093m/style.css">
+  <link rel="stylesheet" href="/css/v093m/discourse-glass.css">
+  <link rel="stylesheet" href="/css/v093m/forum-festive.css">
+  <link rel="stylesheet" href="/css/v093m/forum-ux.css">
 </head>
 <body class="dc-ember-body archetype-regular">
   <!-- Discourse d-header -->
   <header class="d-header">
     <div class="d-header-wrap">
       <div class="d-header-left">
-        <button type="button" class="btn-sidebar-toggle" onclick="nsmToggleSidebar(this)" title="Toggle sidebar" aria-expanded="true">
+        <button type="button" class="btn-sidebar-toggle" onclick="nsmToggleSidebar(this)" title="Toggle sidebar" aria-expanded="false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
         </button>
         <a href="/" class="d-logo-link">
@@ -72,7 +72,7 @@
 
   <div id="main-outlet-wrapper" class="d-outlet-wrapper">
     <!-- Left Discourse Sidebar -->
-    <aside id="d-sidebar" class="sidebar-wrapper">
+    <aside id="d-sidebar" class="sidebar-wrapper collapsed">
       <div class="sidebar-sections">
         <div class="sidebar-section">
           <ul class="sidebar-section-content">
@@ -198,7 +198,7 @@
                           <img alt="{{$p.AuthorUsername}}" width="45" height="45" src="{{$p.AuthorAvatar}}" class="avatar">
                         </a>
                         {{if $p.AuthorIsFounder}}
-                        <div class="avatar-flair flair-verified" title="Verified — NSM Founder"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1.2 14.2-3.6-3.6 1.4-1.4 2.2 2.2 4.6-4.6 1.4 1.4-6 6z"/></svg></div>
+                        <div class="avatar-flair flair-verified" title="Verified — NSM Founder"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M23 12l-2.44-2.78.34-3.68-3.61-.82-1.89-3.18L12 3 8.6 1.54 6.71 4.72l-3.61.81.34 3.68L1 12l2.44 2.78-.34 3.69 3.61.82 1.89 3.18L12 21l3.4 1.46 1.89-3.18 3.61-.81-.34-3.68L23 12zM10.6 15.6l-3-3 1.41-1.41L10.6 12.8l5.19-5.19L17.2 9l-6.6 6.6z"/></svg></div>
                         {{else if or (eq $p.AuthorRole "owner") (eq $p.AuthorRole "admin") (eq $p.AuthorRole "staff")}}
                         <div class="avatar-flair flair-staff" title="AFX Platform Staff"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-1 6h2v6h-2V7zm0 8h2v2h-2v-2z"/></svg></div>
                         {{end}}
@@ -489,8 +489,8 @@
     }
     setInterval(pollTopicRealtime, 2500);
   </script>
-  <script src="/js/v093l/main.js"></script>
-  <script src="/js/v093l/forum-ux.js"></script>
-  <script src="/js/v093l/forum-festive.js"></script>
+  <script src="/js/v093m/main.js"></script>
+  <script src="/js/v093m/forum-ux.js"></script>
+  <script src="/js/v093m/forum-festive.js"></script>
 </body>
 </html>

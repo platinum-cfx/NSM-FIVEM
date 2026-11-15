@@ -464,3 +464,16 @@ button.d-header-bell { background: transparent; border: none; cursor: pointer; p
   color: #ffffff !important;
 }
 .nsm-watch-btn.watching svg { fill: currentColor; }
+
+/* Verified badge next to the founder's avatar in topic lists */
+.nsm-verified-badge {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 18px;
+  height: 18px;
+  color: #22c55e;
+  display: inline-flex;
+}
+.nsm-verified-badge svg { width: 18px; height: 18px; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.5)); }
+.topic-poster { position: relative; }

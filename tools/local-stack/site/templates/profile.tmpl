@@ -8,10 +8,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/v093l/style.css">
-  <link rel="stylesheet" href="/css/v093l/discourse-glass.css">
-  <link rel="stylesheet" href="/css/v093l/forum-festive.css">
-  <link rel="stylesheet" href="/css/v093l/forum-ux.css">
+  <link rel="stylesheet" href="/css/v093m/style.css">
+  <link rel="stylesheet" href="/css/v093m/discourse-glass.css">
+  <link rel="stylesheet" href="/css/v093m/forum-festive.css">
+  <link rel="stylesheet" href="/css/v093m/forum-ux.css">
 </head>
 <body
   class="dc-ember-body user-summary-page user-full-themed-page fx-effect-{{.Profile.EffectiveProfileEffect}}"
@@ -60,15 +60,10 @@
         </form>
 
         {{if .User}}
-        {{if .User.IsStaffOrHigher}}
-        <a href="/admin/users" class="d-btn d-btn-default">Staff</a>
-        {{end}}
         <a href="/u/{{.User.Username}}" class="d-header-user" title="{{.User.EffectiveDisplayName}} (@{{.User.Username}})">
           <img src="{{.User.AvatarPath}}" alt="{{.User.Username}}" class="d-header-avatar">
           <span class="d-header-username" id="live-navbar-display-name">{{.User.EffectiveDisplayName}}</span>
         </a>
-        <a href="/u/{{.User.Username}}?tab=pulse" class="d-btn d-btn-flat d-btn-pulse-pill">&#9889; AFX Pulse</a>
-        <a href="/u/{{.User.Username}}?tab=preferences" class="d-btn d-btn-flat">Preferences</a>
         <a href="/logout" class="d-btn d-btn-flat">Log Out</a>
         {{else}}
         <a href="/register?next=/u/{{.Profile.Username}}" class="d-btn d-btn-primary">Sign Up</a>
@@ -227,7 +222,7 @@
 
                   <img alt="{{.Profile.EffectiveDisplayName}}" width="120" height="120" src="{{.Profile.AvatarPath}}" class="avatar" id="live-profile-avatar">
                   {{if .Profile.IsFounderAccount}}
-                  <div class="avatar-flair flair-verified" title="Verified — NSM Founder"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1.2 14.2-3.6-3.6 1.4-1.4 2.2 2.2 4.6-4.6 1.4 1.4-6 6z"/></svg></div>
+                  <div class="avatar-flair flair-verified" title="Verified — NSM Founder"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M23 12l-2.44-2.78.34-3.68-3.61-.82-1.89-3.18L12 3 8.6 1.54 6.71 4.72l-3.61.81.34 3.68L1 12l2.44 2.78-.34 3.69 3.61.82 1.89 3.18L12 21l3.4 1.46 1.89-3.18 3.61-.81-.34-3.68L23 12zM10.6 15.6l-3-3 1.41-1.41L10.6 12.8l5.19-5.19L17.2 9l-6.6 6.6z"/></svg></div>
                   {{else if or (eq .Profile.Role "admin") (eq .Profile.Role "staff")}}
                   <div class="avatar-flair flair-staff" title="AFX Platform Staff"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-1 6h2v6h-2V7zm0 8h2v2h-2v-2z"/></svg></div>
                   {{else if .Profile.HasPartnerBadge}}
@@ -525,24 +520,28 @@
                   </a>
                 </li>
                 {{end}}
+                {{if .IsOwnProfile}}
                 <li>
                   <a href="/u/{{.Profile.Username}}?tab=messages" class="{{if eq .Tab "messages"}}active{{end}}">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
                     <span>Messages ({{len .Messages}})</span>
                   </a>
                 </li>
+                {{end}}
                 <li>
                   <a href="/u/{{.Profile.Username}}?tab=badges" class="{{if eq .Tab "badges"}}active{{end}}">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg>
                     <span>Badges ({{.UnlockedCount}}/{{.TotalBadgesCount}})</span>
                   </a>
                 </li>
+                {{if .IsOwnProfile}}
                 <li>
                   <a href="/u/{{.Profile.Username}}?tab=pulse" class="{{if eq .Tab "pulse"}}active{{end}}">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
                     <span>AFX Pulse</span>
                   </a>
                 </li>
+                {{end}}
                 {{if .IsOwn}}
                 <li>
                   <a href="/u/{{.Profile.Username}}?tab=preferences" class="{{if eq .Tab "preferences"}}active{{end}}">
@@ -2008,8 +2007,8 @@
       window.history.replaceState(null, '', '/u/{{.Profile.Username}}?tab={{.Tab}}');
     }
   </script>
-  <script src="/js/v093l/main.js"></script>
-  <script src="/js/v093l/forum-ux.js"></script>
-  <script src="/js/v093l/forum-festive.js"></script>
+  <script src="/js/v093m/main.js"></script>
+  <script src="/js/v093m/forum-ux.js"></script>
+  <script src="/js/v093m/forum-festive.js"></script>
 </body>
 </html>
