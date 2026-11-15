@@ -88,7 +88,6 @@
   }
 
   /* ---------------- Topic scroll navigator + left-off ---------------- */
-  var progMountedFor = null;
 
   function topicIDFromPath() {
     var m = /\/forum\/t\/(\d+)/.exec(location.pathname);
@@ -110,75 +109,114 @@
     return span <= 0 ? 1 : Math.min(1, Math.max(0, window.scrollY / span));
   }
 
-  function nearestPostLabel() {
-    var best = '', bestD = 1e9;
+  function currentPost() {
+    var best = null, bestD = 1e9;
     qsa('[id^="post-"]').forEach(function (el) {
       var r = el.getBoundingClientRect();
       var d = Math.abs(r.top - window.innerHeight * 0.3);
-      if (d < bestD) { bestD = d; best = el.id.replace('post-', ''); }
+      if (d < bestD) {
+        bestD = d;
+        var dateEl = el.querySelector('.post-date');
+        best = {
+          n: parseInt((el.id || '').replace('post-', ''), 10),
+          date: dateEl ? (dateEl.textContent || '').trim() : '',
+          el: el
+        };
+      }
     });
-    return best ? 'post #' + best : '';
+    return best;
   }
 
-  function mountProgress() {
-    var tid = topicIDFromPath();
-    if (!tid || !maxPostNumber()) return;
-    if (qs('.nsm-topic-progress')) return;
-    var el = document.createElement('div');
-    el.className = 'nsm-topic-progress';
-    el.innerHTML =
-      '<button class="tp-btn" data-tp="top" title="Back to top">&#9650;</button>' +
-      '<div class="tp-track">' +
-        '<div class="tp-fill"></div>' +
-        '<div class="tp-thumb"></div>' +
-        '<div class="tp-tip"></div>' +
-      '</div>' +
-      '<button class="tp-btn" data-tp="bottom" title="Jump to the last post">&#9660;</button>';
-    document.body.appendChild(el);
+  // Make the page's own Discourse timeline scrubber live: the handle tracks the
+  // scroll position, "x / N" follows the current post, and the rail seeks.
+  function wireTimeline() {
+    var area = qs('.timeline-scrollarea');
+    if (!area || !area.offsetParent) return false; // absent or hidden (mobile)
+    var handle = qs('.timeline-handle', area);
+    if (!handle) return false;
+    var pads = qsa('.timeline-padding', area);
+    var repliesEl = qs('.timeline-replies', area);
+    var agoEl = qs('.timeline-ago', area);
 
-    var track = qs('.tp-track', el), fill = qs('.tp-fill', el),
-        thumb = qs('.tp-thumb', el), tip = qs('.tp-tip', el);
+    var H = Math.max(170, Math.min(430, Math.round(window.innerHeight * 0.45)));
+    area.style.height = H + 'px';
+    area.style.cursor = 'pointer';
 
     function paint() {
       var p = scrollProgress();
-      fill.style.height = (p * 100) + '%';
-      thumb.style.top = 'calc(' + (p * 100) + '% - 8px)';
-      tip.style.top = (p * 100) + '%';
-      tip.textContent = nearestPostLabel();
-      track.style.setProperty('--tp-pct', (p * 100) + '%');
+      var hh = handle.offsetHeight || 56;
+      var span = Math.max(24, H - hh);
+      if (pads[0]) pads[0].style.height = Math.round(p * span) + 'px';
+      if (pads[1]) pads[1].style.height = Math.round((1 - p) * span) + 'px';
+      var cur = currentPost();
+      var total = maxPostNumber();
+      if (repliesEl && cur) repliesEl.textContent = cur.n + ' / ' + total;
+      if (agoEl && cur && cur.date) agoEl.textContent = cur.date;
     }
-    paint();
-    window.addEventListener('scroll', paint, { passive: true });
 
     function seek(clientY) {
-      var r = track.getBoundingClientRect();
+      var r = area.getBoundingClientRect();
       var p = Math.min(1, Math.max(0, (clientY - r.top) / r.height));
-      var doc = document.documentElement;
-      window.scrollTo(0, p * (doc.scrollHeight - window.innerHeight));
+      window.scrollTo(0, p * (document.documentElement.scrollHeight - window.innerHeight));
     }
-    track.addEventListener('mousedown', function (e) {
-      track.classList.add('dragging');
+
+    area.addEventListener('mousedown', function (e) {
+      e.preventDefault();
       seek(e.clientY);
       function mv(ev) { seek(ev.clientY); }
       function up() {
-        track.classList.remove('dragging');
         document.removeEventListener('mousemove', mv);
         document.removeEventListener('mouseup', up);
       }
       document.addEventListener('mousemove', mv);
       document.addEventListener('mouseup', up);
     });
-    el.addEventListener('click', function (e) {
-      var b = e.target.closest ? e.target.closest('[data-tp]') : null;
-      if (!b) return;
-      if (b.getAttribute('data-tp') === 'top') window.scrollTo({ top: 0, behavior: 'smooth' });
-      else {
-        var posts = qsa('[id^="post-"]');
-        var last = posts[posts.length - 1];
-        if (last) last.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
+
+    paint();
+    window.addEventListener('scroll', paint, { passive: true });
+    window.addEventListener('resize', paint);
+    return true;
+  }
+
+  // Mobile fallback: the timeline rail is hidden under 980px, so show a slim
+  // floating progress pill instead.
+  function mountFloating() {
+    if (qs('.nsm-topic-progress')) return;
+    var el = document.createElement('div');
+    el.className = 'nsm-topic-progress';
+    el.innerHTML =
+      '<div class="tp-track">' +
+        '<div class="tp-fill"></div>' +
+        '<div class="tp-thumb"></div>' +
+        '<div class="tp-tip"></div>' +
+      '</div>';
+    document.body.appendChild(el);
+    var fill = qs('.tp-fill', el), thumb = qs('.tp-thumb', el), tip = qs('.tp-tip', el),
+        track = qs('.tp-track', el);
+
+    function paint() {
+      var p = scrollProgress();
+      fill.style.height = (p * 100) + '%';
+      thumb.style.top = 'calc(' + (p * 100) + '% - 8px)';
+      tip.style.top = (p * 100) + '%';
+      var cur = currentPost();
+      tip.textContent = cur ? '#' + cur.n + ' / ' + maxPostNumber() : '';
+      track.style.setProperty('--tp-pct', (p * 100) + '%');
+    }
+    paint();
+    window.addEventListener('scroll', paint, { passive: true });
+    track.addEventListener('mousedown', function (e) {
+      var r = track.getBoundingClientRect();
+      var p = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+      window.scrollTo(0, p * (document.documentElement.scrollHeight - window.innerHeight));
     });
-    progMountedFor = tid;
+  }
+
+  function mountProgress() {
+    var tid = topicIDFromPath();
+    if (!tid || !maxPostNumber()) return;
+    if (wireTimeline()) return;
+    mountFloating();
   }
 
   function mountLeftOff() {
@@ -224,7 +262,8 @@
     if (!ta) return;
     var user = userFromHref((qs('.names a', art) || {}).href || '');
     var num = (art.id || '').replace('post-', '');
-    var src = art.getAttribute('data-quote') || '';
+    var srcEl = art.hasAttribute('data-quote') ? art : art.querySelector('[data-quote]');
+    var src = (srcEl && srcEl.getAttribute('data-quote')) || '';
     var lines = src.split('\n').slice(0, 8).map(function (l) { return '> ' + l; }).join('\n');
     var block = '**@' + user + '** wrote (#' + num + '):\n' + lines + '\n\n';
     if (ta.value.trim()) ta.value = ta.value.replace(/\s*$/, '') + '\n\n' + block;
@@ -262,6 +301,23 @@
             setTimeout(function () { btn.classList.remove('bump'); }, 180);
           })
           .catch(function () { form.submit(); });
+      });
+    });
+  }
+
+  /* ---------------- Ctrl+Enter to post (Discourse shortcut) ---------------- */
+  function wireComposerShortcuts() {
+    qsa('textarea#reply-textarea, textarea.d-textarea').forEach(function (ta) {
+      if (ta.dataset.nsmCtrlEnter) return;
+      ta.dataset.nsmCtrlEnter = '1';
+      ta.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+          var form = ta.closest('form');
+          if (!form) return;
+          e.preventDefault();
+          if (form.requestSubmit) form.requestSubmit();
+          else form.submit();
+        }
       });
     });
   }
@@ -350,6 +406,7 @@
     mountLeftOff();
     mountSummary();
     wireLikeForms();
+    wireComposerShortcuts();
   }
 
   if (window.__nsmForumUX) {
