@@ -836,6 +836,22 @@
       window.location.href = finalUrl;
       return;
     }
+    // Style-correctness guard: the swap below replaces only <body>, so a page
+    // that needs different stylesheets/theme styles (forum vs home vs profile)
+    // rendered with the PREVIOUS page's CSS — the long-running "two designs /
+    // looks wrong until a hard reload" bug. Pages sharing the same <link>/<style>
+    // set keep the instant swap; anything else gets a real navigation, which is
+    // exactly the trusted "after reload" rendering.
+    var headSig = function (d) {
+      var nodes = d.head ? d.head.querySelectorAll('link, style') : [];
+      var parts = [];
+      for (var i = 0; i < nodes.length; i++) parts.push(nodes[i].outerHTML);
+      return parts.join('\n');
+    };
+    if (headSig(doc) !== headSig(document)) {
+      window.location.href = finalUrl;
+      return;
+    }
     // stop timers bound to the old page before the DOM goes away
     if (window.__nsmTimers && window.__nsmTimers.length) {
       for (var ti = 0; ti < window.__nsmTimers.length; ti++) clearInterval(window.__nsmTimers[ti]);

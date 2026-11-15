@@ -1,15 +1,13 @@
 /* forum-festive.css — Christmas colours, festive background and snow styling
-   for the AFX FORUMS ONLY. This file is loaded exclusively by forum.tmpl and
-   forum_topic.tmpl — never by the profile, dashboard or any other page. */
+   for the AFX community pages and the site-wide festive finish (head.tmpl). */
 
 /* ---------------------------------------------------------------------------
    Festive background — the winter scene chosen for the forums
    (snowman + anime-style key art) with a dark navy veil for readability.
-   All community/ember pages keep it exactly as before; only the standalone
-   site pages (homepage, hosting, …) keep their own backgrounds. Profiles are
-   excluded so every user's own theme background stays untouched.
+   All community/ember pages (forums, topics, profiles, users) share it —
+   the user asked for this anime background on profiles too.
    --------------------------------------------------------------------------- */
-body.dc-ember-body:not(.user-full-themed-page) {
+body.dc-ember-body {
   background-color: #0b1226 !important;
   background-image:
     linear-gradient(180deg, rgba(8, 14, 30, 0.62) 0%, rgba(8, 14, 30, 0.72) 45%, rgba(6, 10, 24, 0.86) 100%),
@@ -69,10 +67,12 @@ body.dc-ember-body .d-btn-primary:hover {
 body.dc-ember-body .d-btn-pulse-pill {
   color: var(--xmas-gold) !important;
 }
-body.dc-ember-body a {
+/* Badge links keep their own rarity colors (inline ColorStyle) — the green
+   link treatment must not tint them (user: "change the badges colors back") */
+body.dc-ember-body a:not(.d-tray-badge):not(.group-link) {
   color: var(--xmas-green-hi) !important;
 }
-body.dc-ember-body a:hover {
+body.dc-ember-body a:not(.d-tray-badge):not(.group-link):hover {
   color: var(--xmas-gold) !important;
 }
 body.dc-ember-body .d-top-links a:hover {
@@ -137,7 +137,7 @@ body.dc-ember-body .d-topic-h1 a.fancy-title:hover {
 
 /* Small screens: keep the festive look but tone down the glow */
 @media (max-width: 980px) {
-  body.dc-ember-body:not(.user-full-themed-page) {
+  body.dc-ember-body {
     background-attachment: scroll, scroll !important;
   }
   body.dc-ember-body .d-header::after {
