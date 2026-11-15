@@ -199,3 +199,4 @@ privates_config.lua
 google_oauth.txt
 google_client_secret.json
 client_secret_*.json
+google_auth.json

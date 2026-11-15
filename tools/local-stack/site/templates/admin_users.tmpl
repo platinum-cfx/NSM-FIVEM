@@ -12,6 +12,7 @@
       <a class="btn ghost sm" href="/support">Support Center</a>
       <a class="btn ghost sm" href="/forum">AFX Forum</a>
       <a class="btn ghost sm" href="/u">Users Directory</a>
+      <a class="btn ghost sm" href="/admin/google">{{if .GoogleEnabled}}Google Sign-In · On{{else}}Google Sign-In · Set up{{end}}</a>
       {{if .User}}<a class="btn primary sm" href="/u/{{.User.Username}}">My Profile (@{{.User.Username}})</a>{{end}}
     </div>
   </div>

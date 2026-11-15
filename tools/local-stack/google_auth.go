@@ -76,11 +76,18 @@ func googleCredFilePaths() []string {
 	for _, d := range dirs {
 		push(filepath.Join(d, "google_oauth.txt"))
 		push(filepath.Join(d, "google_client_secret.json"))
-	}
-	for _, d := range dirs {
-		if matches, err := filepath.Glob(filepath.Join(d, "client_secret_*.json")); err == nil {
-			for _, m := range matches {
-				push(m)
+		// also a config/ subfolder, and any case of the usual names
+		for _, sub := range []string{"", "config", "Config"} {
+			base := d
+			if sub != "" {
+				base = filepath.Join(d, sub)
+			}
+			for _, pat := range []string{"client_secret_*", "google_client_secret*", "google_oauth*", "google_auth*.json"} {
+				if matches, err := filepath.Glob(filepath.Join(base, pat)); err == nil {
+					for _, m := range matches {
+						push(m)
+					}
+				}
 			}
 		}
 	}
@@ -95,7 +102,8 @@ func parseGoogleCredFile(path string) (id, secret string, ok bool) {
 		return "", "", false
 	}
 	body := string(b)
-	if strings.HasSuffix(strings.ToLower(path), ".json") {
+	// Sniff by content, not extension: Windows often saves "file.json.txt".
+	if strings.HasPrefix(strings.TrimSpace(body), "{") {
 		var doc struct {
 			Web *struct {
 				ClientID     string `json:"client_id"`
@@ -155,6 +163,13 @@ func resolveGoogleCreds() {
 		return
 	}
 	googleRescanAt = time.Now()
+	// Credentials saved from the admin page.
+	if id, sec, ok := googleStoreRead(); ok {
+		googleClientID, googleClientSec, googleCredSource = id, sec, "saved in /admin/google"
+		googleResolved = true
+		log.Printf("[google-auth] configured from %s (client %s)", googleStoreFile, shortClientID(id))
+		return
+	}
 	for _, p := range googleCredFilePaths() {
 		if id, sec, ok := parseGoogleCredFile(p); ok {
 			googleClientID, googleClientSec, googleCredSource = id, sec, p

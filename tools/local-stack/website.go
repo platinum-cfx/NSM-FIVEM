@@ -722,6 +722,8 @@ func buildMux() *http.ServeMux {
 	mux.HandleFunc("/l/api/validate/discourse", serveValidateDiscourse)
 
 	// staff admin
+	mux.HandleFunc("GET /admin/google", adminGooglePage)
+	mux.HandleFunc("POST /admin/google", adminGooglePage)
 	mux.HandleFunc("GET /admin/users", adminUsersPage)
 	mux.HandleFunc("POST /admin/users/{id}/role", adminSetRole)
 	mux.HandleFunc("POST /admin/users/{id}/partner", adminTogglePartner)
