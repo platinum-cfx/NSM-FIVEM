@@ -43,6 +43,7 @@ jobs:
           cat /tmp/go-tests.txt
           if ! go test -race -v ./... > /tmp/race-tests.txt 2>&1; then
             grep -E "DATA RACE|FAIL|panic|_test.go" /tmp/race-tests.txt | head -n 10 | while IFS= read -r line; do echo "::error::race: $line"; done
+            tail -n 15 /tmp/race-tests.txt | while IFS= read -r line; do echo "::error::race-tail: $line"; done
             exit 1
           fi
           mkdir -p /tmp/smoke-dir

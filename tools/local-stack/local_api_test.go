@@ -2131,6 +2131,18 @@ func resetHostMgr(t *testing.T) {
 	hostMgrV = m
 	hostOnce = sync.Once{}
 	hostOnce.Do(func() {}) // consume: hostMgr() must return the injected manager
+	// Stop every FTP listener before t.TempDir() is torn down, then give in-flight
+	// handlers a moment to finish appending their logs. Without this the temp dir
+	// removal races a live writer and fails with "directory not empty" on CI.
+	t.Cleanup(func() {
+		m.mu.Lock()
+		for id, fs := range m.ftp {
+			fs.Close()
+			delete(m.ftp, id)
+		}
+		m.mu.Unlock()
+		time.Sleep(40 * time.Millisecond)
+	})
 }
 
 func TestServerIDResolutionWithoutQuoteWrapping(t *testing.T) {
@@ -2382,9 +2394,20 @@ type ftpTestClient struct {
 
 func ftpDial(t *testing.T, port int) *ftpTestClient {
 	t.Helper()
-	c, err := net.Dial("tcp", fmt.Sprintf("127.0.0.1:%d", port))
-	if err != nil {
-		t.Fatalf("ftp dial: %v", err)
+	var c net.Conn
+	var err error
+	// Retry briefly: on a loaded CI runner the listener's accept loop may not be
+	// scheduled yet even though startFTPServer already returned successfully.
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		c, err = net.Dial("tcp", fmt.Sprintf("127.0.0.1:%d", port))
+		if err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("ftp dial: %v", err)
+		}
+		time.Sleep(25 * time.Millisecond)
 	}
 	cl := &ftpTestClient{c: c, r: bufio.NewReader(c)}
 	if code := cl.read(); code != 220 {
@@ -2448,16 +2471,40 @@ func TestFTPCredentialsTransfersAndIsolation(t *testing.T) {
 	m := hostMgr()
 
 	mk := func(id, user, pass string) *HostedServer {
-		s := &HostedServer{ID: id, Owner: 2, OwnerName: "u2", Name: id, CreatedAt: time.Now().Unix(), Status: hostOffline,
-			FTPUser: user, FTPPass: pass, FTPPort: freePort(t), PassivePort: freePort(t)}
-		if err := os.MkdirAll(m.dirOf(s), 0o755); err != nil {
-			t.Fatal(err)
+		var s *HostedServer
+		for attempt := 0; attempt < 6; attempt++ {
+			s = &HostedServer{ID: id, Owner: 2, OwnerName: "u2", Name: id, CreatedAt: time.Now().Unix(), Status: hostOffline,
+				FTPUser: user, FTPPass: pass, FTPPort: freePort(t), PassivePort: freePort(t)}
+			if err := os.MkdirAll(m.dirOf(s), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			m.mu.Lock()
+			replaced := false
+			for i := range m.st.Servers {
+				if m.st.Servers[i].ID == id {
+					m.st.Servers[i] = s
+					replaced = true
+					break
+				}
+			}
+			if !replaced {
+				m.st.Servers = append(m.st.Servers, s)
+			}
+			m.mu.Unlock()
+			m.startFTP(s)
+			// freePort closes its probe listener before we bind for real, so on a
+			// busy runner the bind can lose a race. Re-pick a port and try again
+			// instead of failing the whole suite.
+			m.mu.Lock()
+			_, up := m.ftp[id]
+			m.mu.Unlock()
+			if up {
+				return s
+			}
+			t.Logf("ftp %s: port %d was taken, retrying with a fresh port", id, s.FTPPort)
 		}
-		m.mu.Lock()
-		m.st.Servers = append(m.st.Servers, s)
-		m.mu.Unlock()
-		m.startFTP(s)
-		return s
+		t.Fatalf("ftp %s: could not start a listener", id)
+		return nil
 	}
 	sA := mk("ftp-a", "user_a", "pass_a_123")
 	sB := mk("ftp-b", "user_b", "pass_b_456")
