@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       product:
-        description: 'Product to build (fxserver = server, fivem = client)'
+        description: 'Product to build (fxserver = server, fivem = client, sixm-client = SIXM client)'
         required: true
         default: 'fxserver'
         type: choice
@@ -13,6 +13,7 @@ on:
           - fivem
           - fxserver-linux
           - crt
+          - sixm-client
 
 concurrency:
   group: p2-build-${{ inputs.product }}
@@ -20,7 +21,7 @@ concurrency:
 
 jobs:
   build:
-    if: inputs.product != 'fxserver-linux'
+    if: inputs.product != 'fxserver-linux' && inputs.product != 'sixm-client'
     runs-on: windows-2022
     timeout-minutes: 350
     env:
@@ -139,6 +140,10 @@ jobs:
             caches/
           retention-days: 7
           if-no-files-found: warn
+
+  build-sixm-client:
+    if: inputs.product == 'sixm-client'
+    uses: ./.github/workflows/sixm-client-package.yml
 
   build-linux:
     if: inputs.product == 'fxserver-linux'

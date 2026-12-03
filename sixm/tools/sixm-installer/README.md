@@ -4,7 +4,7 @@ This directory contains a packaging-only SFX installer and safe staging tools. T
 
 ## Automated build
 
-When SIXM is nested in this NSM-FIVEM repository, run the root-level `.github/workflows/sixm-client-package.yml` workflow manually. It operates from the `sixm/` source tree, runs packaging tests, builds the client with `code/tools/ci/build_client.ps1`, stages `caches/fivereborn`, builds this directory's Windows bootstrapper, then uploads `SIXM.exe` and `SIXM-client-v0.8.0-candidate.zip` as an Actions artifact for seven days. This is not a GitHub Release and does not verify that a candidate release URL exists.
+While these changes are on a PR branch, dispatch the existing root `P2 stock build` workflow and select product `sixm-client`; that job delegates to the root-level `.github/workflows/sixm-client-package.yml` reusable workflow. Once this branch is merged, the SIXM workflow can also be dispatched directly. It operates from the `sixm/` source tree, runs packaging tests, builds the client with `code/tools/ci/build_client.ps1`, stages `caches/fivereborn`, builds this directory's Windows bootstrapper, then uploads `SIXM.exe` and `SIXM-client-v0.8.0-candidate.zip` as an Actions artifact for seven days. This is not a GitHub Release and does not verify that a candidate release URL exists.
 
 The `p2-build` and `validate-client-package` workflows under `sixm/.github/workflows` are retained for a standalone SIXM repository. GitHub does not execute workflow files nested below the repository root; use the root-level SIXM workflow while SIXM remains a subdirectory.
 
