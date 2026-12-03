@@ -1,5 +1,5 @@
 # SIXM: swaps the boot/intro logo (the green->blue swipe that plays just before the
-# server list) inside the prebuilt CfxUI bundle for the SIXM "N" logo.
+# server list) inside the prebuilt CfxUI bundle for the supplied SIXM emblem.
 # Runs at build time (build.cmd) once per zip, AFTER the 7z step so every entry
 # (bundle + loadscreen) is covered. Layered so the logo is replaced no matter how
 # the app draws it: image entries, inline <svg>, CSS backgrounds, or canvas in
