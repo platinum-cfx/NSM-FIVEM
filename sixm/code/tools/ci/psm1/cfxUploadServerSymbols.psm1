@@ -1,0 +1,71 @@
+using module .\cfxBuildContext.psm1
+using module .\cfxBuildTools.psm1
+using module .\cfxSentry.psm1
+
+function Invoke-UploadServerSymbols {
+    param(
+        [CfxBuildContext] $Context,
+        [CfxBuildTools] $Tools,
+        [string[]] $AdditionalSentryProjects = @()
+    )
+
+    # [SIXM] dry-run builds don't need symbol upload; skip it (also avoids
+    # requiring symstore/dump_syms/rsync tooling and the sym-upload cache dir)
+    if ($Context.IsDryRun) {
+        Write-Output "DRY RUN: skipping server symbol upload"
+        return
+    }
+
+    $rsync = $Tools.getRsync()
+    $symstore = $Tools.getSymstore()
+    $dump_syms = $Tools.getDumpSyms()
+
+    $symUploadDir = $Context.getPathInBuildCache("symbols\sym-upload")
+
+    Remove-Item -Force -Recurse $symUploadDir
+    New-Item -ItemType Directory -Force $symUploadDir
+
+    & $symstore add /o /f ($Context.MSBuildOutput) /s $symUploadDir /t "Cfx" /r
+    Test-LastExitCode "Failed to upload symbols, symstore failed"
+    
+    $pdbs  = @(Get-ChildItem -Recurse -Filter "*.dll" -File ($Context.MSBuildOutput))
+    $pdbs += @(Get-ChildItem -Recurse -Filter "*.exe" -File ($Context.MSBuildOutput))
+
+    $pdbs = $pdbs.Where{ $_.BaseName -notin @("botan") }
+
+    foreach ($pdb in $pdbs) {
+        $outname = [io.path]::ChangeExtension($pdb.FullName, "sym")
+
+        Start-Process $dump_syms -ArgumentList ($pdb.FullName) -RedirectStandardOutput $outname -Wait -WindowStyle Hidden
+    }
+
+    # chdir to the directory to avoid converting path to what rsync would expect
+    Push-Location $symUploadDir
+        if ($Context.IsDryRun) {
+            Write-Output "DRY RUN: Would upload symbols"
+        } else {
+            # remember current PATH content
+            $oldEnvPath = $env:PATH
+    
+            # prepend PATH with MSYS2 bin dir so it can use it's own SSH
+            $msys2UsrBin = [IO.Path]::Combine($Tools.getMSYS2Root(), "usr\bin");
+            $env:PATH = "$msys2UsrBin;$env:PATH"
+    
+            & $rsync -r -a -v -e $env:RSH_SYMBOLS_COMMAND ./ $env:SSH_SYMBOLS_TARGET
+            if ($LASTEXITCODE -ne 0) {
+                $Context.addBuildWarning("Failed to upload symbols, rsync failed")
+            }
+    
+            # restore PATH
+            $env:PATH = $oldEnvPath
+        }
+    Pop-Location
+
+    if ($Context.IsPublicBuild) {
+        Invoke-SentryUploadDebugFiles -Context $Context -Tools $Tools -Path $symUploadDir
+
+        foreach ($project in $AdditionalSentryProjects) {
+            Invoke-SentryUploadDebugFiles -Context $Context -Tools $Tools -Path $symUploadDir -ProjectName $project
+        }
+    }
+}

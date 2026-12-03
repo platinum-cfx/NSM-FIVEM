@@ -1,0 +1,225 @@
+{{template "head" .}}
+  <section class="hero">
+    <div class="container">
+      <div class="spacer">
+        <div class="hero-seller">
+          <div class="hero-lead">
+            <p class="lead"><strong>SIXM</strong> is a modification for Grand Theft Auto&nbsp;V enabling you to play multiplayer on customized dedicated servers, powered by <strong>AFX</strong>.</p>
+          </div>
+          <div class="hero-cta">
+            <div class="players">
+              <span class="live-dot"></span>Join the <span class="current-players" data-stat="players">{{index .Stats "Players"}}</span> people playing right now!
+            </div>
+            <div class="btnpadder" style="position:relative">
+              <a id="dl" href="/download" data-no-spa="1">
+                <span class="txt">DOWNLOAD CLIENT</span>
+                <span class="desc">SIXM.exe</span>
+              </a>
+            </div>
+            <p class="plaText">By downloading, you agree to the <a href="/docs">SIXM Terms of Service</a></p>
+            <div class="server">
+              <a class="btn block" href="/keymaster">Create your own server</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+<main>
+
+<section class="features">
+  <div class="container">
+    <div class="spacer">
+      <div class="preamb">
+        <p>Building upon years of development on the <strong>AFX</strong> framework, which has played a giant role in the modding community, SIXM offers a huge range of features:</p>
+      </div>
+      <h1>What we have for you</h1>
+      <div class="fx">
+        <div class="c-lg-3 c-md-6 c-sm-6 c-xs-12">
+          <article class="a1">
+            <div class="icon-wrap"><span class="material-icons-outlined">cloud_download</span></div>
+            <h2>Streaming</h2>
+            <span class="txt">SIXM allows servers to use custom cars, maps, weapons, and more dynamically.</span>
+          </article>
+        </div>
+        <div class="c-lg-3 c-md-6 c-sm-6 c-xs-12">
+          <article class="a2">
+            <div class="icon-wrap"><span class="material-icons-outlined">sync_alt</span></div>
+            <h2>Sync quality</h2>
+            <span class="txt">SIXM uses the original network code, improved upon by AFX OneSync, so you'll have the best sync around.</span>
+          </article>
+        </div>
+        <div class="c-lg-3 c-md-6 c-sm-6 c-xs-12">
+          <article class="a3">
+            <div class="icon-wrap"><span class="material-icons-outlined">groups</span></div>
+            <h2>OneSync</h2>
+            <span class="txt">Play with up to 2048 players on a single dedicated server with full entity and population synchronization.</span>
+          </article>
+        </div>
+        <div class="c-lg-3 c-md-6 c-sm-6 c-xs-12">
+          <article class="a4">
+            <div class="icon-wrap"><span class="material-icons-outlined">shield</span></div>
+            <h2>Standalone</h2>
+            <span class="txt">SIXM does not interact with the Rockstar Online Services other than to validate your game copy when you first launch it.</span>
+          </article>
+        </div>
+        <div class="c-lg-3 c-md-6 c-sm-6 c-xs-12">
+          <article class="a1">
+            <div class="icon-wrap"><span class="material-icons-outlined">dns</span></div>
+            <h2>Dedicated servers</h2>
+            <span class="txt">Browse and filter community servers live in SIXM.exe or on the web, with instant one-click connection.</span>
+          </article>
+        </div>
+        <div class="c-lg-3 c-md-6 c-sm-6 c-xs-12">
+          <article class="a2">
+            <div class="icon-wrap"><span class="material-icons-outlined">vpn_key</span></div>
+            <h2>AFX Portal</h2>
+            <span class="txt">Issue and manage server license keys, view active heartbeats, and link your AFX account directly in SIXM.exe.</span>
+          </article>
+        </div>
+        <div class="c-lg-3 c-md-6 c-sm-6 c-xs-12">
+          <article class="a3">
+            <div class="icon-wrap"><span class="material-icons-outlined">code</span></div>
+            <h2>Lua, C# &amp; JS</h2>
+            <span class="txt">Build rich gamemodes, NUI interfaces, and custom gameplay systems using Lua, C#, or JavaScript runtimes.</span>
+          </article>
+        </div>
+        <div class="c-lg-3 c-md-6 c-sm-6 c-xs-12">
+          <article class="a4">
+            <div class="icon-wrap"><span class="material-icons-outlined">forum</span></div>
+            <h2>Community</h2>
+            <span class="txt">Share releases, discuss scripts, and discover resources on the AFX Forum and AFX Marketplace.</span>
+          </article>
+        </div>
+      </div>
+      <h2 class="closing">...and a <strong>lot</strong> more!</h2>
+    </div>
+  </div>
+</section>
+
+<section class="enhanced">
+  <div class="root">
+    <div class="inner-root">
+      <div class="content">
+        <div class="cleft">
+          <span class="ea-badge">Now Available</span>
+          <h1>Now supporting Grand Theft Auto V Enhanced</h1>
+          <p>Jump into customized dedicated servers with the SIXM desktop client, browse the live server list, and manage your server keys in AFX Portal.</p>
+          <hr>
+          <div class="btnrow">
+            <a class="ghostbtn" href="/servers">
+              <div class="in"><span class="gbtn-txt">Open Live Server List</span></div>
+            </a>
+            <span class="dl-text"><strong data-stat="servers">{{index .Stats "Servers"}}</strong> live servers &middot; <strong data-stat="players">{{index .Stats "Players"}}</strong> players online</span>
+          </div>
+        </div>
+        <div class="cright"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="reqs">
+  <div class="container">
+    <div class="spacer">
+      <hr>
+      <h1>System requirements</h1>
+      <div class="fx">
+        <div class="c-lg-6 c-md-6 c-xs-12">
+          <h2>Recommended</h2>
+          <table class="stat-table">
+            <tr><td class="stat">CPU</td><td>Intel Core i5 3470 @ 3.2GHz / AMD X8 FX-8350 @ 4GHz</td></tr>
+            <tr><td class="stat">GPU</td><td>NVIDIA GTX 660 2GB / AMD HD 7870 2GB</td></tr>
+            <tr><td class="stat">RAM</td><td>16GB</td></tr>
+            <tr><td class="stat">HDD</td><td>72GB + ~8GB for SIXM cache</td></tr>
+          </table>
+        </div>
+        <div class="c-lg-6 c-md-6 c-xs-12">
+          <h2>Minimum</h2>
+          <table class="stat-table">
+            <tr><td class="stat">CPU</td><td>Intel Core 2 Quad CPU Q6600 @ 2.40GHz / AMD Phenom 9850 @ 2.5GHz</td></tr>
+            <tr><td class="stat">GPU</td><td>NVIDIA 9800 GT 1GB / AMD HD 4870 1GB / Intel HD GT2</td></tr>
+            <tr><td class="stat">RAM</td><td>8GB</td></tr>
+            <tr><td class="stat">HDD</td><td>72GB + ~4GB for SIXM cache</td></tr>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="dev">
+  <div class="container">
+    <div class="spacer">
+      <article>
+        <h2>Developers</h2>
+        <p>Creating your own server for SIXM is easy, and if you know any of the supported languages you can get started writing scripts right away.</p>
+      </article>
+      <article>
+        <h2>Create a server</h2>
+        <p>Find out how to start your own SIXM server! Issue a license key in AFX Portal and launch <code>SIXM-Server.exe</code>.</p>
+        <div class="btnpadder">
+          <a class="btn primary" href="/keymaster">Create a server</a>
+          <a class="btn" href="/docs#server-setup">Setting up a server</a>
+        </div>
+      </article>
+      <article>
+        <h2>Write scripts</h2>
+        <p>Write server and client resources using any of SIXM's first-class scripting runtimes:</p>
+        <div class="fx langs">
+          <div class="c-lg-4 c-md-4 c-xs-12">
+            <a class="lang lua" href="/docs#scripting">
+              <div class="text">
+                <h3>Lua</h3>
+                <p>Lightweight, fast scripting with immediate access to all GTA V &amp; AFX natives.</p>
+              </div>
+            </a>
+          </div>
+          <div class="c-lg-4 c-md-4 c-xs-12">
+            <a class="lang cs" href="/docs#scripting">
+              <div class="text">
+                <h3>C#</h3>
+                <p>Strongly-typed .NET runtime for structured client and server resource development.</p>
+              </div>
+            </a>
+          </div>
+          <div class="c-lg-4 c-md-4 c-xs-12">
+            <a class="lang js" href="/docs#scripting">
+              <div class="text">
+                <h3>JavaScript</h3>
+                <p>Modern V8 / Node.js runtime with TypeScript definitions and NUI integration.</p>
+              </div>
+            </a>
+          </div>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="faq">
+  <div class="container">
+    <div class="spacer">
+      <h1>Frequently asked questions</h1>
+      <div id="q1">
+        <h3><a href="#q1">Will I get banned from GTA:Online for playing SIXM?</a></h3>
+        <p>Nope! SIXM does not modify your Grand Theft Auto V installation files and never interacts with Rockstar Online Services other than validating your game ownership on startup.</p>
+      </div>
+      <div id="q2">
+        <h3><a href="#q2">How do I sign in inside SIXM.exe?</a></h3>
+        <p>Click <strong>Sign in</strong> inside <code>SIXM.exe</code>. It will open the SIXM website in your browser where you can sign in to your AFX account and automatically link your session back into <code>SIXM.exe</code>.</p>
+      </div>
+      <div id="q3">
+        <h3><a href="#q3">How do I create a server and register a license key?</a></h3>
+        <p>Open <a href="/keymaster">AFX Portal</a>, sign in to your account, generate a <code>cfxk_...</code> license key, and paste <code>sv_licenseKey</code> into your server's <code>server.cfg</code>.</p>
+      </div>
+      <div id="q4">
+        <h3><a href="#q4">Why does Steam show me playing Source SDK Base 2007?</a></h3>
+        <p>Like the classic modification runtime, SIXM initializes Steam integrations under App ID <code>218</code> (<strong>Source SDK Base 2007</strong>) so your Steam overlay, friends list, and rich presence work cleanly without conflicting with the base game.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+{{template "foot" .}}

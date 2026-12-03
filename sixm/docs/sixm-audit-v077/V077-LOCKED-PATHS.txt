@@ -1,0 +1,22 @@
+# SIXM v0.7.7 LOCKED PATHS — Launch/entitlement repair, proxy, UI contract check, and release-077 scripts.
+# Per explicit user instruction (2026-10-17), the Go masterlist/website/keymaster/forum/profile/client-auth
+# files and templates in tools/local-stack/ were unlocked to implement the full fivem.net + forum.cfx.re
+# website, Keymaster portal, custom user profiles, and in-app SIXM client login directly in SIXM-Masterlist.exe.
+# All launch/entitlement/proxy/contract and release-077 paths below remain strictly LOCKED.
+tools/local-stack/go.mod
+tools/local-stack/go.sum
+tools/local-stack/local_api.go
+tools/local-stack/patch_ui.py
+tools/local-stack/proxy.go
+tools/local-stack/restore_auth.py
+tools/local-stack/tests/ui-contract-check.js
+tools/release-077/AUTH-STATIC-CHECKS.json
+tools/release-077/README-LOCALTEST.txt
+tools/release-077/RELEASE-NOTES.md
+tools/release-077/START-LOCAL-FIRST.bat
+tools/release-077/START-LOCALHOST.bat
+tools/release-077/START-LOCALHOST.ps1
+tools/release-077/VERSION.json
+tools/release-077/assemble_077.py
+tools/release-077/local-server-heartbeat.patch
+tools/release-077/server-local.cfg

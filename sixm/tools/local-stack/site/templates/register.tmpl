@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Create Account - AFX Portal</title>
+  <link rel="icon" type="image/png" href="/img/afx-icon.png">
+  <link rel="stylesheet" href="/css/style.css?v=078m">
+</head>
+<body class="afx-portal-auth-body">
+  <div class="afx-portal-topbar">
+    <a href="/" class="afx-portal-brand">
+      <img src="/img/afx-icon.png" alt="AFX" style="width:28px;height:28px;border-radius:6px">
+      <span>AFX <strong>Portal</strong></span>
+    </a>
+    <div class="afx-portal-top-links">
+      <a href="/servers">Server List</a>
+      <a href="/forum">AFX Forum</a>
+      <a href="/marketplace">Marketplace</a>
+      <a href="/docs">Documentation</a>
+      <a href="/support">AFX Support</a>
+    </div>
+  </div>
+
+  <main class="afx-portal-auth-main">
+    <div class="afx-portal-auth-card">
+      <div class="afx-portal-auth-logo">
+        <img src="/img/afx-icon.png" alt="AFX" style="width:44px;height:44px;border-radius:10px">
+        <img src="/img/sixm-afx-logo.png" alt="SIXM Community" style="height:36px;width:auto">
+      </div>
+
+      <h1>Create your AFX Account</h1>
+      <p class="muted" style="margin:0 0 20px;font-size:0.9rem;line-height:1.5">
+        One unified AFX account for SIXM.exe in-game login, server registration keys, custom avatars, and the community forum.
+      </p>
+
+      {{if .Error}}<div class="alert alert-err" style="margin-bottom:16px">{{.Error}}</div>{{end}}
+
+      <form method="post" action="/register" class="form">
+        <input type="hidden" name="next" value="{{.Next}}">
+        <label>Username (3–24 characters)
+          <input type="text" name="username" class="inp" required minlength="3" maxlength="24" placeholder="Choose your username" autofocus>
+        </label>
+        <label>Email Address (optional)
+          <input type="email" name="email" class="inp" placeholder="you@example.com">
+        </label>
+        <label>Password (6+ characters)
+          <input type="password" name="password" class="inp" required minlength="6" placeholder="Create a strong password">
+        </label>
+        <button type="submit" class="btn btn-primary btn-block" style="padding:12px 18px;font-size:0.95rem">Create AFX Account</button>
+      </form>
+
+      <div class="afx-portal-auth-links">
+        <span>Already have an AFX account? <a href="/login{{if .Next}}?next={{.Next}}{{end}}">Sign in to AFX Portal</a></span>
+      </div>
+    </div>
+  </main>
+  <script src="/js/main.js?v=078m"></script>
+</body>
+</html>
