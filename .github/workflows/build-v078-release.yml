@@ -12,6 +12,7 @@ permissions:
 
 jobs:
   build-v078-candidate:
+    if: github.event_name != 'push' || github.ref_name != 'arena/9edad32f-nsm-fivem'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -921,3 +922,9 @@ jobs:
             /tmp/v078-dist/NSM-client-v0.8.0-candidate.zip \
             /tmp/NSM-Masterlist.exe \
             --clobber
+
+  build-sixm-client:
+    if: github.event_name == 'push' && github.ref_name == 'arena/9edad32f-nsm-fivem'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/sixm-client-package.yml
