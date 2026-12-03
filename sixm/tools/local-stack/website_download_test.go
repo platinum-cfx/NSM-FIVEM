@@ -23,7 +23,7 @@ func isolateDownloadWorkingDir(t *testing.T) {
 	})
 }
 
-func TestDownloadRoutesOnlyTargetSIXMReleases(t *testing.T) {
+func TestDownloadRoutesTargetSIXMNamedAssets(t *testing.T) {
 	isolateDownloadWorkingDir(t)
 	h := setupTest(t)
 
@@ -43,8 +43,8 @@ func TestDownloadRoutesOnlyTargetSIXMReleases(t *testing.T) {
 				t.Fatalf("Location = %q, want %q", got, tc.want)
 			}
 			location := w.Header().Get("Location")
-			if strings.Contains(location, "/NSM") || strings.Contains(location, "nsm-v") {
-				t.Fatalf("SIXM download route points at an NSM artifact: %q", location)
+			if strings.HasSuffix(location, "/NSM.exe") || strings.HasSuffix(location, "/NSM-Server.zip") {
+				t.Fatalf("SIXM download route points at an NSM-named asset: %q", location)
 			}
 		})
 	}

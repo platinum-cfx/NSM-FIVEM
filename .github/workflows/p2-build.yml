@@ -143,6 +143,9 @@ jobs:
 
   build-sixm-client:
     if: inputs.product == 'sixm-client'
+    permissions:
+      actions: read
+      contents: write
     uses: ./.github/workflows/sixm-client-package.yml
 
   build-linux:

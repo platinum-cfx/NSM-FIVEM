@@ -171,3 +171,28 @@ jobs:
             ${{ runner.temp }}/sixm-client/SIXM-client-v0.8.0-candidate.zip
           if-no-files-found: error
           retention-days: 7
+
+  publish-client-release:
+    needs: build-client
+    if: needs.build-client.result == 'success' && github.ref_name == 'arena/9edad32f-nsm-fivem'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Checkout release-safety helper
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Download SIXM candidate assets from this run
+        uses: actions/download-artifact@v8
+        with:
+          name: sixm-client-candidate-${{ github.run_id }}
+          path: sixm-release-assets
+
+      - name: Append SIXM assets to the existing NSM candidate release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash sixm/tools/sixm-installer/publish_client_release_assets.sh nsm-v0.8.0-candidate sixm-release-assets

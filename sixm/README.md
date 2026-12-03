@@ -6,7 +6,7 @@ All core platform networks — including the **Masterlist**, **Server Browser**,
 
 ---
 
-## Status: Candidate; release artifacts are not yet verified (`sixm-v0.8.0-candidate`)
+## Status: Candidate; SIXM client build and shared-release attachment are pending
 
 The source and packaging paths are present, but the Windows client build, installer launch, and candidate release assets have not been verified from this checkout.
 
@@ -20,11 +20,14 @@ The source and packaging paths are present, but the Windows client build, instal
 
 ## Candidate Release Downloads
 
-The URLs below are expected SIXM asset locations, not proof that those files exist or have passed artifact checks. Do not treat the candidate as published until the assets have been built from this SIXM source tree and verified. The SIXM website download routes target only these SIXM-named assets (or matching local SIXM files); they must never fall back to NSM assets.
+The URLs below are candidate destinations, not proof that the assets exist or have passed artifact checks. The SIXM client build targets the existing NSM prerelease and will append only its SIXM-named installer and client ZIP; it will not replace or remove the existing NSM assets. The SIXM server and masterlist remain targeted at the separate SIXM candidate tag. Website download routes use SIXM filenames and never fall back to an NSM-named asset.
 
-- **SIXM Candidate Release (`sixm-v0.8.0-candidate`)**:
+- **Shared NSM/SIXM Client Candidate (`nsm-v0.8.0-candidate`)**:
+  `https://github.com/platinum-cfx/NSM-FIVEM/releases/tag/nsm-v0.8.0-candidate`
+  - **Client Installer (`SIXM.exe`)**: `https://github.com/platinum-cfx/NSM-FIVEM/releases/download/nsm-v0.8.0-candidate/SIXM.exe` (or `https://nsmultiplayer.com/download`)
+  - **Client archive (`SIXM-client-v0.8.0-candidate.zip`)**: `https://github.com/platinum-cfx/NSM-FIVEM/releases/download/nsm-v0.8.0-candidate/SIXM-client-v0.8.0-candidate.zip`
+- **SIXM Server & Masterlist Candidate (`sixm-v0.8.0-candidate`)**:
   `https://github.com/platinum-cfx/NSM-FIVEM/releases/tag/sixm-v0.8.0-candidate`
-  - **Client Installer (`SIXM.exe`)**: `https://github.com/platinum-cfx/NSM-FIVEM/releases/download/sixm-v0.8.0-candidate/SIXM.exe` (or `https://nsmultiplayer.com/download`)
   - **Dedicated Server (`SIXM-Server.zip`)**: `https://github.com/platinum-cfx/NSM-FIVEM/releases/download/sixm-v0.8.0-candidate/SIXM-Server.zip` (or `https://nsmultiplayer.com/download-server`)
   - **Masterlist & Website Server (`SIXM-Masterlist.exe`)**: `https://github.com/platinum-cfx/NSM-FIVEM/releases/download/sixm-v0.8.0-candidate/SIXM-Masterlist.exe`
 - **Previous SIXM Candidate (`sixm-v0.7.8-candidate`)**:
@@ -98,7 +101,7 @@ SIXM is engineered so existing FiveM servers, frameworks, scripts, and custom as
 - The source build uses the SIXM product configuration and the supplied emblem in launcher, diagnostic, and installer resources. The normal `citizen/` runtime directory and upstream entitlement checks are retained; the release packager does not rename or patch executable/DLL internals.
 - `tools/sixm-installer/prepare_client_archive.py` stages the build cache, requires the launcher/runtime files, rejects symlinks and unsafe paths, and excludes local logs, test helpers, and signing-key files.
 - `tools/sixm-installer/build_client_artifact.py` validates the staged archive, produces a deterministic client ZIP, and embeds that ZIP in the Windows GUI installer. It does not add browser scripts, synthesize login/session responses, change account roles, or modify authentication behavior.
-- `code/tools/ci/build_client.ps1` builds the client source on Windows. While this copy is nested in NSM-FIVEM, dispatch the parent repository's root `P2 stock build` workflow with product `sixm-client`; it delegates to `../.github/workflows/sixm-client-package.yml`, stages the SIXM build, and uploads `SIXM.exe` plus `SIXM-client-v0.8.0-candidate.zip` as a short-lived Actions artifact. After merge, the SIXM workflow can also be run directly. The nested `p2-build.yml` is for standalone SIXM use. Neither route publishes a GitHub release.
+- `code/tools/ci/build_client.ps1` builds the client source on Windows. The root release workflow and root `P2 stock build` workflow delegate to `../.github/workflows/sixm-client-package.yml`, which uploads `SIXM.exe` and `SIXM-client-v0.8.0-candidate.zip` as a seven-day Actions artifact. On `arena/9edad32f-nsm-fivem`, a least-privilege follow-up job also appends those files to the existing `nsm-v0.8.0-candidate` prerelease. It does not create a release or clobber existing assets; a filename collision fails safely. Other refs only create the Actions artifact. The nested `p2-build.yml` is for standalone SIXM use.
 - Run `python -m unittest discover -s tools/sixm-installer -p 'test_*.py' -v` to exercise cache staging, archive safety, byte preservation, and reproducible SFX output. A successful package build still needs a Windows runtime smoke test before release.
 
 ---
@@ -153,7 +156,7 @@ On your Windows VPS (`147.189.174.173` / `nsmultiplayer.com`):
 
 ### 2. Installing & Playing SIXM (`SIXM.exe`)
 The release URL is a candidate destination only; the installer has not yet been built and smoke-tested from this checkout. Once a verified SIXM release is published:
-1. Download **`SIXM.exe`** from `https://nsmultiplayer.com/download` (or the SIXM candidate release).
+1. Download **`SIXM.exe`** from `https://nsmultiplayer.com/download` (or the shared `nsm-v0.8.0-candidate` release).
 2. Run it to install into `%LOCALAPPDATA%\SIXM\SIXM.app`, create Desktop/Start Menu shortcuts, and launch the source-built client.
 
 ### 3. Hosting an SIXM Server (`SIXM-Server.zip`)
@@ -170,6 +173,6 @@ The release URL is a candidate destination only; the installer has not yet been 
 - `data/client/` — Client runtime data copied by the upstream SIXM source build; release packaging does not replace it with a separately patched Steam DLL.
 - `tools/local-stack/` — Go source code, HTML templates (`site/templates/`), static assets (`site/static/`), and test suite for `SIXM-Masterlist.exe`.
 - `tools/sixm-installer/` — Windows GUI self-extracting AppData installer and safe client archive staging/packaging tools. `build_client_artifact.py` packages without post-build executable, DLL, UI, or authentication edits.
-- `../.github/workflows/sixm-client-package.yml` — parent-checkout workflow that runs from this SIXM tree, builds the Windows client, tests and packages it, and uploads candidate artifacts for seven days.
+- `../.github/workflows/sixm-client-package.yml` — parent-checkout workflow that runs from this SIXM tree, builds and packages the Windows client, uploads a seven-day Actions artifact, and on this PR branch appends the two SIXM client files to `nsm-v0.8.0-candidate` without overwriting existing assets.
 - `.github/workflows/p2-build.yml` — standalone SIXM Windows source workflow; choosing `fivem` packages the build but does not publish a release.
 - `.github/workflows/validate-client-package.yml` — standalone SIXM packaging-safety tests and Windows cross-compilation checks; it does not download older releases or publish candidate assets.

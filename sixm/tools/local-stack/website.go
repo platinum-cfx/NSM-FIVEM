@@ -403,7 +403,7 @@ func docsPage(w http.ResponseWriter, r *http.Request) {
 }
 
 const (
-	sixmClientReleaseURL = "https://github.com/platinum-cfx/NSM-FIVEM/releases/download/sixm-v0.8.0-candidate/SIXM.exe"
+	sixmClientReleaseURL = "https://github.com/platinum-cfx/NSM-FIVEM/releases/download/nsm-v0.8.0-candidate/SIXM.exe"
 	sixmServerReleaseURL = "https://github.com/platinum-cfx/NSM-FIVEM/releases/download/sixm-v0.8.0-candidate/SIXM-Server.zip"
 )
 
