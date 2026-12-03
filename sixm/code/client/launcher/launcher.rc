@@ -29,7 +29,7 @@ IDI_ICON1               ICON                    "redm.ico"
 #endif
 
 #ifdef LAUNCHER_PERSONALITY_MAIN
-IDI_SNAIL				ICON					"snail.ico"
+IDI_SNAIL				ICON					"fivem.ico"
 
 #if defined(GTA_FIVE)
 IDI_SP					ICON					"fivem_sp.ico"

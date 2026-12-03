@@ -39,7 +39,19 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
-          # submodules are cloned by the Cfx CI script itself (shallow, tag-aware)
+          # submodules are cloned by the Cfx CI script itself from SIXM's lock file
+
+      - name: Set up Go for the SIXM installer
+        if: inputs.product == 'fivem'
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+
+      - name: Set up Python for SIXM packaging checks
+        if: inputs.product == 'fivem'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
 
       - name: Materialize repo symlinks as junctions
         if: inputs.product != 'crt'
@@ -128,6 +140,56 @@ jobs:
           Set-Location code/tools/ci
           if ('${{ inputs.product }}' -eq 'fivem') { Write-Host '=== running build_client.ps1 ==='; & .\build_client.ps1 }
           else { Write-Host '=== running build_server_windows.ps1 ==='; & .\build_server_windows.ps1 }
+
+      - name: Stage, validate, and package independent SIXM client artifacts
+        if: inputs.product == 'fivem'
+        shell: pwsh
+        run: |
+          $artifactDir = Join-Path $env:RUNNER_TEMP 'sixm-client'
+          New-Item -ItemType Directory -Force -Path $artifactDir | Out-Null
+          $stagedZip = Join-Path $artifactDir 'SIXM-client-staged.zip'
+          $bootstrapper = Join-Path $artifactDir 'SIXM-Bootstrapper.exe'
+          $clientZip = Join-Path $artifactDir 'SIXM-client-v0.8.0-candidate.zip'
+          $installer = Join-Path $artifactDir 'SIXM.exe'
+
+          python tools/sixm-installer/prepare_client_archive.py `
+            --client-root caches/fivereborn `
+            --output $stagedZip
+          if ($LASTEXITCODE -ne 0) { throw 'Could not stage SIXM client cache' }
+
+          python tools/sixm-installer/gen_syso.py
+          if ($LASTEXITCODE -ne 0) { throw 'Could not generate installer icon resources' }
+          Push-Location tools/sixm-installer
+          try {
+            go test ./...
+            if ($LASTEXITCODE -ne 0) { throw 'SIXM installer Go tests failed' }
+            go vet ./...
+            if ($LASTEXITCODE -ne 0) { throw 'SIXM installer Go vet failed' }
+            go build -trimpath -ldflags '-s -w -H=windowsgui' -o $bootstrapper .
+            if ($LASTEXITCODE -ne 0) { throw 'Could not build Windows SIXM installer bootstrapper' }
+          } finally {
+            Pop-Location
+          }
+
+          python tools/sixm-installer/build_client_artifact.py `
+            --base-zip $stagedZip `
+            --bootstrapper $bootstrapper `
+            --output-zip $clientZip `
+            --output-exe $installer `
+            --build-id sixm-0.8.0
+          if ($LASTEXITCODE -ne 0) { throw 'Could not package SIXM client artifacts' }
+          Get-FileHash -Algorithm SHA256 $clientZip, $installer | Format-Table -AutoSize
+
+      - name: Upload packaged SIXM client artifacts
+        if: success() && inputs.product == 'fivem'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sixm-client-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/sixm-client/SIXM.exe
+            ${{ runner.temp }}/sixm-client/SIXM-client-v0.8.0-candidate.zip
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Upload binaries and caches (always)
         if: always() && inputs.product != 'crt'

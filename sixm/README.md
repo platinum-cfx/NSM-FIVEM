@@ -1,4 +1,4 @@
-.# # SIXM — Powered by AxiomFX (`AFX`)
+# SIXM — Powered by AxiomFX (`AFX`)
 
 **SIXM (New State Multiplayer)** is a standalone, self-hosted GTA V multiplayer platform and full client/server/web ecosystem powered by the **AxiomFX (`AFX`)** runtime.
 
@@ -6,25 +6,29 @@ All core platform networks — including the **Masterlist**, **Server Browser**,
 
 ---
 
-## Status: Confirmed Working in Production (`sixm-v0.8.0-candidate`)
+## Status: Candidate; release artifacts are not yet verified (`sixm-v0.8.0-candidate`)
+
+The source and packaging paths are present, but the Windows client build, installer launch, and candidate release assets have not been verified from this checkout.
 
 | Component | Artifact | Status | Summary |
 | :--- | :--- | :--- | :--- |
-| **SIXM Client Installer & Launcher** | `SIXM.exe` | **Confirmed Working** | Single-file Windows GUI installer & launcher (`%LOCALAPPDATA%\SIXM\SIXM.app`), branded as `SIXM - Powered by AFX`, `AxiomFX/` runtime directory, Steam App ID `218` (`Source SDK Base 2007`), fast edge game-storage updates, and in-app `nsmultiplayer.com` sign-in. |
-| **SIXM Dedicated Server** | `SIXM-Server.zip` (`sixm-server.exe`) | **Confirmed Working** | Dedicated server runtime with `AxiomFX-*.dll` binaries, `afx>` console prompt, default `AFXserver` hostname, baked-in SIXM masterlist ingress (no `sv_master1` URL needed in `server.cfg`), and automatic EUP + 2048-slot OneSync support. |
-| **SIXM Masterlist & Web Platform** | `SIXM-Masterlist.exe` | **Confirmed Working** | All-in-one Go service powering `https://nsmultiplayer.com`, live server ingress/egress, in-app Discourse/RSA client auth, `/p/api/policy/` server policy unlock, Keymaster (`sixmk_...`), Server Upvotes (`1,000,000` Founder allowance for `nta~`), Featured Servers, Forum, Custom Profiles, Support, Marketplace, and Docs. |
+| **SIXM Client Installer & Launcher** | `SIXM.exe` | **Build/package path; runtime test pending** | Windows source build followed by cache staging and a self-extracting installer into `%LOCALAPPDATA%\\SIXM\\SIXM.app`. The packager does not rewrite executable, DLL, UI, or authentication contents. |
+| **SIXM Dedicated Server** | `SIXM-Server.zip` (`sixm-server.exe`) | **Candidate; artifact unverified** | Independent server source and packaging files are present; packaged release contents still require verification. |
+| **SIXM Masterlist & Web Platform** | `SIXM-Masterlist.exe` | **Candidate; release unverified** | Go service and site routes are present; end-to-end production and release-asset verification remain outstanding. |
 
 ---
 
-## Release Downloads
+## Candidate Release Downloads
 
-- **Latest Release (`sixm-v0.8.0-candidate`)**:
-  `https://github.com/platinum-cfx/NSM-FIVEM/releases/tag/nsm-v0.8.0-candidate`
-  - **Client Installer (`SIXM.exe`)**: `https://github.com/platinum-cfx/NSM-FIVEM/releases/download/nsm-v0.8.0-candidate/NSM.exe` (or `https://nsmultiplayer.com/download`)
-  - **Dedicated Server (`SIXM-Server.zip`)**: `https://github.com/platinum-cfx/NSM-FIVEM/releases/download/nsm-v0.8.0-candidate/NSM-Server.zip` (or `https://nsmultiplayer.com/download-server`)
-  - **Masterlist & Website Server (`SIXM-Masterlist.exe`)**: `https://github.com/platinum-cfx/NSM-FIVEM/releases/download/nsm-v0.8.0-candidate/NSM-Masterlist.exe`
-- **Previous Stable Fallback (`sixm-v0.7.8-candidate`)**:
-  `https://github.com/platinum-cfx/NSM-FIVEM/releases/tag/nsm-v0.7.8-candidate`
+The URLs below are expected SIXM asset locations, not proof that those files exist or have passed artifact checks. Do not treat the candidate as published until the assets have been built from this SIXM source tree and verified. The SIXM website download routes target only these SIXM-named assets (or matching local SIXM files); they must never fall back to NSM assets.
+
+- **SIXM Candidate Release (`sixm-v0.8.0-candidate`)**:
+  `https://github.com/platinum-cfx/NSM-FIVEM/releases/tag/sixm-v0.8.0-candidate`
+  - **Client Installer (`SIXM.exe`)**: `https://github.com/platinum-cfx/NSM-FIVEM/releases/download/sixm-v0.8.0-candidate/SIXM.exe` (or `https://nsmultiplayer.com/download`)
+  - **Dedicated Server (`SIXM-Server.zip`)**: `https://github.com/platinum-cfx/NSM-FIVEM/releases/download/sixm-v0.8.0-candidate/SIXM-Server.zip` (or `https://nsmultiplayer.com/download-server`)
+  - **Masterlist & Website Server (`SIXM-Masterlist.exe`)**: `https://github.com/platinum-cfx/NSM-FIVEM/releases/download/sixm-v0.8.0-candidate/SIXM-Masterlist.exe`
+- **Previous SIXM Candidate (`sixm-v0.7.8-candidate`)**:
+  `https://github.com/platinum-cfx/NSM-FIVEM/releases/tag/sixm-v0.7.8-candidate`
 
 ---
 
@@ -90,18 +94,12 @@ SIXM is engineered so existing FiveM servers, frameworks, scripts, and custom as
 
 ---
 
-### 3. SIXM Client (`SIXM.exe`) Features
-- **Single-File AppData Self-Extractor & Launcher (`tools/sixm-installer`)**:
-  - Downloading and running `SIXM.exe` automatically installs the client runtime into `%LOCALAPPDATA%\SIXM\SIXM.app`, creates Desktop and Start Menu shortcuts (`SIXM.lnk`), configures `%LOCALAPPDATA%\SIXM\SIXM.app\desktop.ini` with the blue SIXM icon (`SIXM Application Data`), and launches the client.
-- **Full AxiomFX (`AFX`) Rebrand**:
-  - Window title: **`SIXM - Powered by AFX`**.
-  - Runtime folder renamed from `citizen/` to **`AxiomFX/`** (including `legitimacy.dll` runtime TLS path trampolines and MBA constant patches so `AxiomFX/ros/...` certificates load seamlessly).
-  - Client & subprocess binaries renamed: `afx_curl_x86_64.dll`, `AxiomFX-*.dll`, `AxiomFXGame.dll`, `AfxLaunch_TLSDummy.dll`, `AxiomFX.ini`, `AxiomFX_log`, `AxiomFX_SubProcess_*.bin`, and `AFXCrashDump`.
-  - Custom blue SIXM icons across `SIXM.exe`, `SIXM Application Data`, and `SIXM_Diag.exe` (no FiveM snail icon).
-- **Steam Presence (`Source SDK Base 2007` — App ID `218`)**:
-  - `steam_api64.dll` initializes `SteamAppId=218`, `SteamGameId=218`, `SteamOverlayGameId=218`, and `steam_appid.txt` prior to `steamclient64.dll` connection so Steam displays **Source SDK Base 2007** while playing SIXM.
-- **In-App Account Sign-In (`/user-api-key/new`)**:
-  - Clicking **Sign In** inside `SIXM.exe` authenticates directly against `https://nsmultiplayer.com` using RSA-2048 OAEP encrypted Discourse user API keys (`client_auth.go`) with zero `"Discourse Auth service unavailable"` errors.
+### 3. SIXM Client Build & Installer
+- The source build uses the SIXM product configuration and the supplied emblem in launcher, diagnostic, and installer resources. The normal `citizen/` runtime directory and upstream entitlement checks are retained; the release packager does not rename or patch executable/DLL internals.
+- `tools/sixm-installer/prepare_client_archive.py` stages the build cache, requires the launcher/runtime files, rejects symlinks and unsafe paths, and excludes local logs, test helpers, and signing-key files.
+- `tools/sixm-installer/build_client_artifact.py` validates the staged archive, produces a deterministic client ZIP, and embeds that ZIP in the Windows GUI installer. It does not add browser scripts, synthesize login/session responses, change account roles, or modify authentication behavior.
+- `code/tools/ci/build_client.ps1` builds the client source on Windows. While this copy is nested in NSM-FIVEM, run the parent repository's root-level `../.github/workflows/sixm-client-package.yml`; it stages and packages the `fivem` build and uploads `SIXM.exe` plus `SIXM-client-v0.8.0-candidate.zip` as a short-lived Actions artifact. The nested `p2-build.yml` is for standalone SIXM use. Neither workflow publishes a GitHub release.
+- Run `python -m unittest discover -s tools/sixm-installer -p 'test_*.py' -v` to exercise cache staging, archive safety, byte preservation, and reproducible SFX output. A successful package build still needs a Windows runtime smoke test before release.
 
 ---
 
@@ -154,8 +152,9 @@ On your Windows VPS (`147.189.174.173` / `nsmultiplayer.com`):
 - Automatically configures Windows Firewall rules for TCP port `80` and persists all accounts, forum posts, keys, and server upvotes in its data directory.
 
 ### 2. Installing & Playing SIXM (`SIXM.exe`)
-1. Download **`SIXM.exe`** from `https://nsmultiplayer.com/download` (or the GitHub release).
-2. Run **`SIXM.exe`** — it installs into `%LOCALAPPDATA%\SIXM\SIXM.app`, creates Desktop/Start Menu shortcuts, verifies your GTA V installation, updates game storage from fast edge mirrors, and opens the SIXM launcher.
+The release URL is a candidate destination only; the installer has not yet been built and smoke-tested from this checkout. Once a verified SIXM release is published:
+1. Download **`SIXM.exe`** from `https://nsmultiplayer.com/download` (or the SIXM candidate release).
+2. Run it to install into `%LOCALAPPDATA%\SIXM\SIXM.app`, create Desktop/Start Menu shortcuts, and launch the source-built client.
 
 ### 3. Hosting an SIXM Server (`SIXM-Server.zip`)
 1. Download **`SIXM-Server.zip`** from `https://nsmultiplayer.com/download-server` and extract it.
@@ -168,7 +167,9 @@ On your Windows VPS (`147.189.174.173` / `nsmultiplayer.com`):
 ## Repository Layout
 
 - `code/` — C++ client (`launcher`, `diag`, `shared`, `citicore`) and server (`citizen-server-impl`, `net`, `pool-sizes-state`, etc.) source code.
-- `data/client/` — Client runtime data and patched `steam_api64.dll` (Steam App ID `218`).
-- `tools/local-stack/` — Go source code, HTML templates (`site/templates/`), static assets (`site/static/`), and test suite (`local_api_test.go`) for `SIXM-Masterlist.exe`.
-- `tools/sixm-installer/` — Windows GUI self-extracting AppData installer (`main_windows.go`) for `SIXM.exe` and the server artifact builder/patcher (`build_server_artifact.py`) for `SIXM-Server.zip`.
-- `.github/workflows/build-v078-release.yml` — Automated CI/CD pipeline that verifies locked paths, runs `go test -race ./...`, patches client and server PE binaries, builds `SIXM.exe`, `SIXM-Server.zip`, and `SIXM-Masterlist.exe`, and publishes GitHub releases.
+- `data/client/` — Client runtime data copied by the upstream SIXM source build; release packaging does not replace it with a separately patched Steam DLL.
+- `tools/local-stack/` — Go source code, HTML templates (`site/templates/`), static assets (`site/static/`), and test suite for `SIXM-Masterlist.exe`.
+- `tools/sixm-installer/` — Windows GUI self-extracting AppData installer and safe client archive staging/packaging tools. `build_client_artifact.py` packages without post-build executable, DLL, UI, or authentication edits.
+- `../.github/workflows/sixm-client-package.yml` — parent-checkout workflow that runs from this SIXM tree, builds the Windows client, tests and packages it, and uploads candidate artifacts for seven days.
+- `.github/workflows/p2-build.yml` — standalone SIXM Windows source workflow; choosing `fivem` packages the build but does not publish a release.
+- `.github/workflows/validate-client-package.yml` — standalone SIXM packaging-safety tests and Windows cross-compilation checks; it does not download older releases or publish candidate assets.

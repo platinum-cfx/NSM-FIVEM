@@ -19,11 +19,6 @@ import (
 	"unsafe"
 )
 
-const (
-	sfxTrailerSize = 48
-	sfxMagic       = "SIXMSFX01"
-)
-
 var (
 	user32   = syscall.NewLazyDLL("user32.dll")
 	gdi32    = syscall.NewLazyDLL("gdi32.dll")
@@ -172,7 +167,7 @@ func wndProc(hwnd uintptr, uMsg uint32, wParam, lParam uintptr) uintptr {
 			bgBrush, _, _ := procCreateSolidBrush.Call(rgb(11, 16, 27))
 			cardBrush, _, _ := procCreateSolidBrush.Call(rgb(20, 29, 47))
 			barBgBrush, _, _ := procCreateSolidBrush.Call(rgb(30, 42, 68))
-			barFgBrush, _, _ := procCreateSolidBrush.Call(rgb(47, 123, 255))
+			barFgBrush, _, _ := procCreateSolidBrush.Call(rgb(0, 192, 248))
 
 			fullRc := rect{0, 0, 480, 185}
 			procFillRect.Call(hdc, uintptr(unsafe.Pointer(&fullRc)), bgBrush)
@@ -217,7 +212,7 @@ func wndProc(hwnd uintptr, uMsg uint32, wParam, lParam uintptr) uintptr {
 			pctStr := fmt.Sprintf("%d%%", pct)
 			pctU16, _ := syscall.UTF16FromString(pctStr)
 			pctRc := rect{28, 142, 452, 168}
-			procSetTextColor.Call(hdc, rgb(96, 165, 250))
+			procSetTextColor.Call(hdc, rgb(0, 192, 248))
 			procDrawTextW.Call(hdc, uintptr(unsafe.Pointer(&pctU16[0])), uintptr(len(pctU16)-1), uintptr(unsafe.Pointer(&pctRc)), 0x00000002) // DT_RIGHT
 
 			procSelectObject.Call(hdc, oldFont)
@@ -338,17 +333,11 @@ func readSFXTrailer(f *os.File) (payloadOffset uint64, payloadSize uint64, build
 	if err != nil || st.Size() < sfxTrailerSize {
 		return 0, 0, "", false
 	}
-	var buf [sfxTrailerSize]byte
-	if _, err := f.ReadAt(buf[:], st.Size()-sfxTrailerSize); err != nil {
+	var trailer [sfxTrailerSize]byte
+	if _, err := f.ReadAt(trailer[:], st.Size()-sfxTrailerSize); err != nil {
 		return 0, 0, "", false
 	}
-	if string(buf[40:48]) != sfxMagic {
-		return 0, 0, "", false
-	}
-	payloadOffset = binary.LittleEndian.Uint64(buf[0:8])
-	payloadSize = binary.LittleEndian.Uint64(buf[8:16])
-	buildID = strings.TrimRight(string(buf[16:40]), "\x00 ")
-	return payloadOffset, payloadSize, buildID, true
+	return parseSFXTrailer(trailer[:], uint64(st.Size()))
 }
 
 func cleanObsoleteFiles(appDir string) {
@@ -365,53 +354,108 @@ func cleanObsoleteFiles(appDir string) {
 		"VERSION.json",
 		"RELEASE-NOTES.md",
 		"SHA256SUMS.txt",
-		"citizen",
 		filepath.Join("data", "cache", "subprocess"),
+		// Remove files left by the earlier binary-renamed AxiomFX package.
+		"AxiomFX",
+		"AxiomFXGame.dll",
+		"AxiomFX_TLSDummy.dll",
+		"AxiomFX.ini",
+		"afx_curl_x86_64.dll",
 	} {
 		_ = os.RemoveAll(filepath.Join(appDir, rel))
 	}
 	entries, _ := os.ReadDir(appDir)
 	for _, e := range entries {
 		low := strings.ToLower(e.Name())
-		if strings.HasPrefix(low, "citizen-") && strings.HasSuffix(low, ".dll") {
-			_ = os.Remove(filepath.Join(appDir, e.Name()))
-		} else if low == "citizengame.dll" || low == "citilaunch_tlsdummy.dll" || low == "cfx_curl_x86_64.dll" || low == "citizenfx.ini" {
+		if strings.HasPrefix(low, "axiomfx-") && strings.HasSuffix(low, ".dll") {
 			_ = os.Remove(filepath.Join(appDir, e.Name()))
 		}
 	}
 }
 
-func extractPayload(exeFile *os.File, exePath string, payloadOffset, payloadSize uint64, buildID, sixmRoot, appDir string) error {
-	if err := os.MkdirAll(appDir, 0o755); err != nil {
-		return err
+func ensureSafeInstallTarget(appDir, rel string) (string, error) {
+	if _, err := safeClientArchivePath(sixmArchivePrefix+rel, false); err != nil {
+		return "", err
 	}
-	cleanObsoleteFiles(appDir)
+	root, err := filepath.Abs(appDir)
+	if err != nil {
+		return "", err
+	}
+	if info, err := os.Lstat(root); err == nil {
+		if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
+			return "", fmt.Errorf("install root is not a normal directory: %s", root)
+		}
+	} else if !os.IsNotExist(err) {
+		return "", err
+	}
 
+	parts := strings.Split(rel, "/")
+	current := root
+	for i, part := range parts {
+		current = filepath.Join(current, part)
+		info, statErr := os.Lstat(current)
+		if os.IsNotExist(statErr) {
+			continue
+		}
+		if statErr != nil {
+			return "", statErr
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			return "", fmt.Errorf("refusing to extract through symbolic link: %s", current)
+		}
+		if i < len(parts)-1 && !info.IsDir() {
+			return "", fmt.Errorf("install path component is not a directory: %s", current)
+		}
+		if i == len(parts)-1 && info.IsDir() {
+			return "", fmt.Errorf("install target is a directory: %s", current)
+		}
+	}
+	return filepath.Join(root, filepath.FromSlash(rel)), nil
+}
+
+func extractPayload(exeFile *os.File, exePath string, payloadOffset, payloadSize uint64, buildID, sixmRoot, appDir string) error {
+	if payloadOffset > uint64(^uint64(0)>>1) || payloadSize > uint64(^uint64(0)>>1) {
+		return fmt.Errorf("embedded SIXM package is too large")
+	}
 	sec := io.NewSectionReader(exeFile, int64(payloadOffset), int64(payloadSize))
 	zr, err := zip.NewReader(sec, int64(payloadSize))
 	if err != nil {
 		return fmt.Errorf("failed to read embedded SIXM package: %w", err)
 	}
-
-	total := len(zr.File)
-	if total == 0 {
+	entries, err := validateClientArchive(zr)
+	if err != nil {
+		return fmt.Errorf("embedded SIXM package failed validation: %w", err)
+	}
+	if len(entries) == 0 {
 		return fmt.Errorf("embedded SIXM package is empty")
 	}
 
+	if err := os.MkdirAll(appDir, 0o755); err != nil {
+		return err
+	}
+	if info, err := os.Lstat(appDir); err != nil {
+		return err
+	} else if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
+		return fmt.Errorf("install root is not a normal directory: %s", appDir)
+	}
+	cleanObsoleteFiles(appDir)
+
 	futureTime := time.Date(2028, 1, 1, 0, 0, 0, 0, time.UTC)
 	buf := make([]byte, 256*1024)
-
-	for i, zf := range zr.File {
-		if zf.FileInfo().IsDir() {
-			continue
+	total := len(entries)
+	for i, entry := range entries {
+		zf := entry.File
+		rel := entry.Path
+		dest, err := ensureSafeInstallTarget(appDir, rel)
+		if err != nil {
+			return err
 		}
-		rel := strings.TrimPrefix(zf.Name, "SIXM-Client/")
-		rel = strings.TrimPrefix(rel, "/")
-		if rel == "" {
-			continue
-		}
-		dest := filepath.Join(appDir, filepath.FromSlash(rel))
 		if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+			return err
+		}
+		// Re-check after creating parents so a pre-existing link cannot redirect extraction.
+		dest, err = ensureSafeInstallTarget(appDir, rel)
+		if err != nil {
 			return err
 		}
 
@@ -424,35 +468,37 @@ func extractPayload(exeFile *os.File, exePath string, payloadOffset, payloadSize
 		if err != nil {
 			return err
 		}
-		_ = os.Remove(dest)
 		out, err := os.OpenFile(dest, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o755)
 		if err != nil {
-			rc.Close()
+			_ = rc.Close()
 			return fmt.Errorf("could not write %s (is SIXM already running?): %w", rel, err)
 		}
 		_, copyErr := io.CopyBuffer(out, rc, buf)
 		closeErr := out.Close()
-		rc.Close()
+		rcCloseErr := rc.Close()
 		if copyErr != nil {
 			return copyErr
 		}
 		if closeErr != nil {
 			return closeErr
 		}
+		if rcCloseErr != nil {
+			return rcCloseErr
+		}
 		_ = os.Chtimes(dest, futureTime, futureTime)
 	}
 
 	setUIState("Installing SIXM — Powered by AFX", "Finalizing AppData installation & shortcuts...", 98)
 
-	// Write lightweight launcher stub into %LOCALAPPDATA%\SIXM\SIXM.exe
+	// Write lightweight launcher stub into %LOCALAPPDATA%\\SIXM\\SIXM.exe.
 	stubDest := filepath.Join(sixmRoot, "SIXM.exe")
-	if ! strings.EqualFold( filepath.Clean(exePath), filepath.Clean(stubDest) ) && payloadOffset > 0 {
+	if !strings.EqualFold(filepath.Clean(exePath), filepath.Clean(stubDest)) && payloadOffset > 0 {
 		if stubBytes, err := io.ReadAll(io.NewSectionReader(exeFile, 0, int64(payloadOffset))); err == nil {
 			var trailer [sfxTrailerSize]byte
 			binary.LittleEndian.PutUint64(trailer[0:8], payloadOffset)
 			binary.LittleEndian.PutUint64(trailer[8:16], 0)
-			copy(trailer[16:40], []byte(buildID))
-			copy(trailer[40:48], []byte(sfxMagic))
+			copy(trailer[16:16+sfxBuildIDSize], []byte(buildID))
+			copy(trailer[16+sfxBuildIDSize:], []byte(sfxMagic))
 			_ = os.Remove(stubDest)
 			_ = os.WriteFile(stubDest, append(stubBytes, trailer[:]...), 0o755)
 		}
@@ -473,6 +519,19 @@ func extractPayload(exeFile *os.File, exePath string, payloadOffset, payloadSize
 func fileExists(p string) bool {
 	st, err := os.Stat(p)
 	return err == nil && !st.IsDir()
+}
+
+func clientROSPath(appDir string) string {
+	for _, rel := range []string{
+		filepath.Join("citizen", "ros", "ros.crt"),
+		filepath.Join("AxiomFX", "ros", "ros.crt"), // compatibility with pre-packager installs
+	} {
+		candidate := filepath.Join(appDir, rel)
+		if fileExists(candidate) {
+			return candidate
+		}
+	}
+	return filepath.Join(appDir, "citizen", "ros", "ros.crt")
 }
 
 func launchInstalledApp(appExe, appDir string) error {
@@ -506,7 +565,7 @@ func main() {
 	appDir := filepath.Join(sixmRoot, "SIXM.app")
 	appExe := filepath.Join(appDir, "SIXM.exe")
 	coreRT := filepath.Join(appDir, "CoreRT.dll")
-	rosCrt := filepath.Join(appDir, "AxiomFX", "ros", "ros.crt")
+	rosCrt := clientROSPath(appDir)
 	verFile := filepath.Join(appDir, ".sixm-version")
 
 	exeFile, err := os.Open(exePath)

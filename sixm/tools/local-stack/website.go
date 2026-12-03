@@ -402,6 +402,11 @@ func docsPage(w http.ResponseWriter, r *http.Request) {
 	renderPage(w, r, "docs.tmpl", map[string]interface{}{"Title": "Home - SIXM Documentation"})
 }
 
+const (
+	sixmClientReleaseURL = "https://github.com/platinum-cfx/NSM-FIVEM/releases/download/sixm-v0.8.0-candidate/SIXM.exe"
+	sixmServerReleaseURL = "https://github.com/platinum-cfx/NSM-FIVEM/releases/download/sixm-v0.8.0-candidate/SIXM-Server.zip"
+)
+
 func serveClientDownload(w http.ResponseWriter, r *http.Request) {
 	for _, candidate := range []string{"SIXM.exe", "downloads/SIXM.exe", "site/static/SIXM.exe"} {
 		if st, err := os.Stat(candidate); err == nil && !st.IsDir() {
@@ -411,7 +416,7 @@ func serveClientDownload(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	http.Redirect(w, r, "https://github.com/platinum-cfx/NSM-FIVEM/releases/download/nsm-v0.8.0-candidate/NSM.exe", http.StatusFound)
+	http.Redirect(w, r, sixmClientReleaseURL, http.StatusFound)
 }
 
 func serveServerDownload(w http.ResponseWriter, r *http.Request) {
@@ -423,7 +428,7 @@ func serveServerDownload(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	http.Redirect(w, r, "https://github.com/platinum-cfx/NSM-FIVEM/releases/download/nsm-v0.8.0-candidate/NSM-Server.zip", http.StatusFound)
+	http.Redirect(w, r, sixmServerReleaseURL, http.StatusFound)
 }
 
 func serveLocalPolicy(w http.ResponseWriter, r *http.Request) {

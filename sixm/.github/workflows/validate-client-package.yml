@@ -1,0 +1,51 @@
+name: Validate SIXM client packaging
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout SIXM source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+          cache-dependency-path: |
+            tools/local-stack/go.sum
+            tools/sixm-installer/go.mod
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Test safe client-cache staging and deterministic SFX packaging
+        run: |
+          python -m py_compile tools/sixm-installer/prepare_client_archive.py tools/sixm-installer/build_client_artifact.py
+          python -m unittest discover -s tools/sixm-installer -p 'test_*.py' -v
+
+      - name: Test and vet SIXM website and installer helpers
+        run: |
+          (cd tools/local-stack && go vet ./... && go test -race ./...)
+          (cd tools/sixm-installer && go vet ./... && go test ./...)
+
+      - name: Cross-compile the Windows installer bootstrapper
+        run: |
+          python tools/sixm-installer/gen_syso.py
+          cd tools/sixm-installer
+          GOOS=windows GOARCH=amd64 go vet ./...
+          GOOS=windows GOARCH=amd64 go test -c -o /tmp/sixm-installer.test.exe .
+          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags='-s -w -H=windowsgui' -o /tmp/SIXM-Bootstrapper.exe .
+          python - <<'PY'
+          from pathlib import Path
+          assert Path('/tmp/SIXM-Bootstrapper.exe').read_bytes()[:2] == b'MZ'
+          PY

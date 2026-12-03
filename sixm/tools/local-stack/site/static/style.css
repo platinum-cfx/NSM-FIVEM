@@ -19,10 +19,10 @@
   --color-accent-1: #2F7BFF;
   --color-accent-1-10: rgba(47, 123, 255, 0.12);
   --color-accent-1-50: rgba(47, 123, 255, 0.45);
-  --color-accent-1-s90: #e7064f;
-  --color-accent-1-s90-50: rgba(231, 6, 79, 0.5);
-  --color-accent-2: #007892;
-  --color-accent-2-50: rgba(0, 120, 146, 0.5);
+  --color-accent-1-s90: #F848D0;
+  --color-accent-1-s90-50: rgba(248, 72, 208, 0.5);
+  --color-accent-2: #00C0F8;
+  --color-accent-2-50: rgba(0, 192, 248, 0.5);
   --color-enhanced: #bdb279;
 
   /* Shared portal variables */
@@ -37,10 +37,10 @@
   --fg-bright: #ffffff;
   --muted: #ffffff;
   --accent: #2F7BFF;
-  --accent2: #0093b4;
-  --cyan: #56d4e8;
+  --accent2: #00C0F8;
+  --cyan: #00C0F8;
   --amber: #ffae00;
-  --green: #00d68f;
+  --green: #00C0F8;
   --red: #ff4757;
   --font: 'Figtree', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
   --mono: 'JetBrains Mono', Consolas, 'SFMono-Regular', monospace;
@@ -183,7 +183,7 @@ header.site-header .logo:hover svg {
   width: 34px;
   height: 34px;
   border-radius: 8px;
-  background: linear-gradient(135deg, #2F7BFF 0%, #0093b4 100%);
+  background: linear-gradient(135deg, #2F7BFF 0%, #00C0F8 100%);
   color: #fff;
   font-weight: 800;
   font-size: 13px;
@@ -324,9 +324,9 @@ header.site-header nav a.active::after {
   letter-spacing: 0.08em;
   padding: 3px 9px;
   border-radius: 999px;
-  background: rgba(0, 214, 143, 0.15);
+  background: rgba(0, 192, 248, 0.15);
   color: var(--green);
-  border: 1px solid rgba(0, 214, 143, 0.35);
+  border: 1px solid rgba(0, 192, 248, 0.35);
 }
 
 /* Outer SIXM.exe window shell */
@@ -580,9 +580,9 @@ header.site-header nav a.active::after {
   color: #fff;
 }
 .sixm-faucet.inclusive {
-  background: rgba(0, 214, 143, 0.18);
-  border-color: rgba(0, 214, 143, 0.5);
-  color: #5ef2be;
+  background: rgba(0, 192, 248, 0.18);
+  border-color: rgba(0, 192, 248, 0.5);
+  color: #7FDDFF;
 }
 .sixm-faucet.exclusive {
   background: rgba(255, 71, 87, 0.18);
@@ -963,7 +963,7 @@ header.site-header nav a.active::after {
   flex: 1;
   height: 40px;
   border-radius: 6px;
-  background: linear-gradient(90deg, var(--color-accent-1), #0093b4);
+  background: linear-gradient(90deg, var(--color-accent-1), #00C0F8);
   color: #fff;
   font-weight: 700;
   font-size: 0.92rem;
@@ -1129,7 +1129,7 @@ header.site-header nav a.active::after {
   padding: 4.5rem 0;
   margin-bottom: 3rem;
   background-image:
-    radial-gradient(circle at 80% 50%, rgba(47, 123, 255, 0.25), rgba(0, 120, 146, 0.20) 50%, rgba(22, 25, 35, 0.96) 90%),
+    radial-gradient(circle at 80% 50%, rgba(47, 123, 255, 0.25), rgba(0, 192, 248, 0.20) 50%, rgba(22, 25, 35, 0.96) 90%),
     url('/img/hero-bg.jpg');
   background-size: cover;
   background-position: center;
@@ -1331,7 +1331,7 @@ footer.site-footer ul a:hover {
 .btn-block { width: 100%; }
 
 .btn-primary {
-  background: linear-gradient(135deg, #2F7BFF 0%, #0093b4 100%);
+  background: linear-gradient(135deg, #2F7BFF 0%, #00C0F8 100%);
   color: #fff;
   border-color: rgba(86, 212, 232, 0.35);
   box-shadow: 0 6px 18px rgba(47, 123, 255, 0.28);
@@ -1494,7 +1494,7 @@ footer.site-footer ul a:hover {
   width: 64px;
   height: 64px;
   border-radius: 12px;
-  background: linear-gradient(135deg, #2F7BFF, #0093b4);
+  background: linear-gradient(135deg, #2F7BFF, #00C0F8);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1569,7 +1569,7 @@ body.mp-standalone-body {
   overflow: hidden;
   background-color: rgb(22, 25, 35);
   background-image:
-    radial-gradient(circle at 18% 12%, rgba(0, 120, 146, 0.28), transparent 45%),
+    radial-gradient(circle at 18% 12%, rgba(0, 192, 248, 0.28), transparent 45%),
     radial-gradient(circle at 84% 82%, rgba(47, 123, 255, 0.22), transparent 50%),
     linear-gradient(180deg, rgba(16, 19, 27, 0.94), rgba(22, 25, 35, 0.97)),
     url('/img/sixm-backdrop.png');
@@ -1593,7 +1593,7 @@ body.sixm-light-theme {
   border-radius: 8px;
   border: 1px solid rgba(240, 244, 248, 0.14);
   background:
-    radial-gradient(circle at 16% 12%, rgba(0, 120, 146, 0.24), transparent 45%),
+    radial-gradient(circle at 16% 12%, rgba(0, 192, 248, 0.24), transparent 45%),
     rgba(22, 25, 35, 0.92);
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
 }
@@ -1635,8 +1635,8 @@ body.sixm-light-theme {
   transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
 }
 .mp-home-btn:hover {
-  border-color: #00f8b9;
-  background: rgba(0, 120, 146, 0.35);
+  border-color: #F848D0;
+  background: rgba(0, 192, 248, 0.35);
   transform: scale(1.04);
 }
 .mp-brand-icon {
@@ -1690,7 +1690,7 @@ body.sixm-light-theme {
   right: 8px;
   bottom: 0;
   height: 2px;
-  background: #00f8b9;
+  background: #F848D0;
   border-radius: 2px;
 }
 .mp-tab-badge {
@@ -1715,7 +1715,7 @@ body.sixm-light-theme {
   left: 0;
   right: 0;
   background: rgb(22, 25, 35);
-  border: 1px solid rgba(0, 248, 185, 0.45);
+  border: 1px solid rgba(0, 192, 248, 0.45);
   border-radius: 4px;
   padding: 10px 12px;
   z-index: 90;
@@ -1768,7 +1768,7 @@ body.sixm-light-theme {
 .mp-stat-pill svg {
   width: 14px;
   height: 14px;
-  color: #00f8b9;
+  color: #F848D0;
 }
 
 .mp-user-bar {
@@ -1778,15 +1778,15 @@ body.sixm-light-theme {
   height: 38px;
   padding: 0 12px;
   border-radius: 4px;
-  background: rgba(0, 120, 146, 0.32);
-  border: 1px solid rgba(0, 248, 185, 0.3);
+  background: rgba(0, 192, 248, 0.32);
+  border: 1px solid rgba(0, 192, 248, 0.3);
   color: #fff;
   font-size: 0.84rem;
   font-weight: 500;
   text-decoration: none;
 }
 .mp-user-bar:hover {
-  background: rgba(0, 120, 146, 0.5);
+  background: rgba(0, 192, 248, 0.5);
   color: #fff;
 }
 .mp-user-avatar {
@@ -1873,7 +1873,7 @@ body.sixm-light-theme {
   font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.08em;
-  color: #00f8b9;
+  color: #F848D0;
   margin-bottom: 2px;
 }
 .mp-inspector-banner h3 {
@@ -1956,7 +1956,7 @@ body.sixm-light-theme {
   gap: 6px;
 }
 .mp-pinned-hdr a {
-  color: #00f8b9;
+  color: #F848D0;
   text-decoration: none;
 }
 
@@ -1985,15 +1985,15 @@ body.sixm-light-theme {
   transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
 }
 .mp-cont-tile:hover {
-  border-color: #00f8b9;
-  background: rgba(0, 120, 146, 0.28);
+  border-color: #F848D0;
+  background: rgba(0, 192, 248, 0.28);
   color: #fff;
   transform: translateY(-1px);
 }
 .mp-cont-play {
   grid-row: span 2;
-  background: linear-gradient(135deg, rgba(0, 120, 146, 0.42), rgba(22, 25, 35, 0.88));
-  border-color: rgba(0, 248, 185, 0.35);
+  background: linear-gradient(135deg, rgba(0, 192, 248, 0.42), rgba(22, 25, 35, 0.88));
+  border-color: rgba(0, 192, 248, 0.35);
 }
 .mp-cont-play-title {
   font-size: 1.15rem;
@@ -2024,7 +2024,7 @@ body.sixm-light-theme {
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #00f8b9;
+  color: #F848D0;
 }
 .afx-suite-header h2 {
   margin: 6px 0 4px;
@@ -2055,7 +2055,7 @@ body.sixm-light-theme {
 }
 .afx-suite-card:hover {
   transform: translateY(-2px);
-  border-color: rgba(0, 248, 185, 0.45);
+  border-color: rgba(0, 192, 248, 0.45);
   box-shadow: 0 16px 38px rgba(0, 0, 0, 0.45);
   color: #fff;
 }
@@ -2101,7 +2101,7 @@ body.sixm-light-theme {
   color: rgba(255,255,255,0.92);
 }
 .afx-suite-cta {
-  color: #00f8b9;
+  color: #F848D0;
   font-weight: 600;
 }
 
@@ -2235,7 +2235,7 @@ body.sixm-light-theme {
   background-color: #0b0e14;
   background-image:
     radial-gradient(circle at 20% 15%, rgba(47, 123, 255, 0.18), transparent 45%),
-    radial-gradient(circle at 80% 85%, rgba(0, 248, 185, 0.12), transparent 45%);
+    radial-gradient(circle at 80% 85%, rgba(0, 192, 248, 0.12), transparent 45%);
 }
 .afx-portal-topbar {
   display: flex;
@@ -2300,7 +2300,7 @@ body.sixm-light-theme {
   color: rgba(255,255,255,0.92);
 }
 .afx-portal-auth-links a {
-  color: #00f8b9;
+  color: #F848D0;
 }
 
 .afx-portal-shell {
@@ -2405,8 +2405,8 @@ body.sixm-light-theme {
 .afx-portal-key-reveal {
   padding: 20px;
   border-radius: 8px;
-  background: rgba(0, 120, 146, 0.18);
-  border: 1px solid rgba(0, 248, 185, 0.4);
+  background: rgba(0, 192, 248, 0.18);
+  border: 1px solid rgba(0, 192, 248, 0.4);
   margin-bottom: 22px;
 }
 .afx-code-block {
@@ -2415,7 +2415,7 @@ body.sixm-light-theme {
   border-radius: 6px;
   background: #090c12;
   border: 1px solid rgba(240, 244, 248, 0.1);
-  color: #00f8b9;
+  color: #F848D0;
   font-family: var(--mono);
   font-size: 0.84rem;
   overflow-x: auto;
@@ -2473,12 +2473,12 @@ body.sixm-light-theme {
   height: 50px;
   border-radius: 999px;
   background: rgba(12, 15, 22, 0.92);
-  border: 1px solid rgba(0, 248, 185, 0.4);
+  border: 1px solid rgba(0, 192, 248, 0.4);
 }
 .afx-hc-search-wrap svg {
   width: 18px;
   height: 18px;
-  color: #00f8b9;
+  color: #F848D0;
 }
 .afx-hc-search-wrap input {
   flex: 1;
@@ -2512,7 +2512,7 @@ body.sixm-light-theme {
 }
 .afx-hc-block:hover {
   transform: translateY(-2px);
-  border-color: #00f8b9;
+  border-color: #F848D0;
   color: #fff;
 }
 .afx-hc-block-icon {
@@ -2648,7 +2648,7 @@ body.sixm-light-theme {
 /* AFX Marketplace */
 .afx-mp-hero {
   padding: 36px 0;
-  background: linear-gradient(135deg, rgba(16, 20, 31, 0.94), rgba(0, 120, 146, 0.25));
+  background: linear-gradient(135deg, rgba(16, 20, 31, 0.94), rgba(0, 192, 248, 0.25));
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 .afx-mp-hero-inner {
@@ -2706,7 +2706,7 @@ body.sixm-light-theme {
   padding: 3px 8px;
   border-radius: 4px;
   background: rgba(10, 12, 18, 0.75);
-  color: #00f8b9;
+  color: #F848D0;
 }
 .afx-mp-card-body {
   padding: 16px;
@@ -2743,7 +2743,7 @@ body.sixm-light-theme {
 .afx-mp-price.free {
   font-size: 0.82rem;
   font-weight: 700;
-  color: #00f8b9;
+  color: #F848D0;
 }
 
 /* SIXM Documentation (3-Column Docsy) */
@@ -2821,8 +2821,8 @@ body.sixm-light-theme {
   border-left: 2px solid rgba(240, 244, 248, 0.12);
 }
 .afx-toc-link:hover {
-  color: #00f8b9;
-  border-left-color: #00f8b9;
+  color: #F848D0;
+  border-left-color: #F848D0;
 }
 
 @media (max-width: 1080px) {
@@ -2844,25 +2844,25 @@ body.sixm-light-theme {
    ========================================================================== */
 :root{
   --color-bg:#161923;
-  --color-bg-0:#0a0b0a;
+  --color-bg-0:#0C0E14;
   --color-bg-a25:rgba(22,26,35,.25);
   --color-bg-a50:rgba(22,26,35,.5);
   --color-bg-a80:rgba(22,26,35,.8);
-  --color-text:ivory;
-  --color-text-a10:hsla(60,93%,94%,.1);
-  --color-text-a20:hsla(60,93%,94%,.2);
-  --color-text-a50:hsla(60,93%,94%,.5);
-  --color-text-a75:hsla(60,93%,94%,.75);
-  --color-shadow:rgba(54,20,0,.2);
+  --color-text:#E5EEFF;
+  --color-text-a10:rgba(229,238,255,.1);
+  --color-text-a20:rgba(229,238,255,.2);
+  --color-text-a50:rgba(229,238,255,.5);
+  --color-text-a75:rgba(229,238,255,.75);
+  --color-shadow:rgba(0,0,0,.2);
   --color-accent-1:#2F7BFF;
-  --color-accent-1-s90:#e7064f;
-  --color-accent-1-a10:rgba(244,5,82,.1);
-  --color-accent-1-a50:rgba(244,5,82,.5);
-  --color-accent-1-a75:rgba(244,5,82,.75);
-  --color-accent-2:#007892;
-  --color-accent-2-a10:rgba(0,120,146,.1);
+  --color-accent-1-s90:#F848D0;
+  --color-accent-1-a10:rgba(248,72,208,.1);
+  --color-accent-1-a50:rgba(248,72,208,.5);
+  --color-accent-1-a75:rgba(248,72,208,.75);
+  --color-accent-2:#00C0F8;
+  --color-accent-2-a10:rgba(0,192,248,.1);
   --color-secondary-text:#ababab;
-  --color-secondary:hsla(60,93%,94%,.75);
+  --color-secondary:rgba(229,238,255,.75);
   --color-enhanced:#bdb279;
   --blur-radius:10px;
   --f1:"Figtree",system-ui,sans-serif;
@@ -2992,7 +2992,7 @@ section.hero{position:relative;transform:translateZ(0);padding:var(--q7) 0 var(-
 #dl{padding:var(--q) var(--q2);font-weight:300;font-family:var(--f1);font-size:var(--fs3);
   cursor:pointer;color:var(--color-text);display:block;text-decoration:none;text-align:center;line-height:1.2;
   background-color:var(--color-accent-1-a10);
-  background-image:repeating-linear-gradient(45deg,rgba(244,5,82,.10) 0 16px,transparent 16px 32px);
+  background-image:repeating-linear-gradient(45deg,rgba(248,72,208,.10) 0 16px,transparent 16px 32px);
   background-size:50% 50%;animation:bganim 40s linear infinite;
   border:2px solid var(--color-accent-1);box-shadow:0 0 10px 0 var(--color-accent-1-a50);
   backdrop-filter:blur(var(--blur-radius));outline:none;user-select:none;transition:background .2s ease}
@@ -3030,10 +3030,10 @@ section.hero{position:relative;transform:translateZ(0);padding:var(--q7) 0 var(-
   backdrop-filter:blur(var(--blur-radius));background-color:var(--shadow-color);
   background-image:var(--pattern);transition:transform .2s ease}
 .features article:hover{transform:translateY(calc(var(--qh)*-1))}
-.features article.a1{--icon-color:#07baae;--shadow-color:rgba(7,186,174,.05)}
-.features article.a2{--icon-color:#0785bd;--shadow-color:rgba(7,133,189,.05)}
-.features article.a3{--icon-color:#a2ba0b;--shadow-color:rgba(162,186,11,.05)}
-.features article.a4{--icon-color:#b9084e;--shadow-color:rgba(185,8,94,.05)}
+.features article.a1{--icon-color:#00C0F8;--shadow-color:rgba(0,192,248,.05)}
+.features article.a2{--icon-color:#2F7BFF;--shadow-color:rgba(47,123,255,.05)}
+.features article.a3{--icon-color:#F848D0;--shadow-color:rgba(248,72,208,.05)}
+.features article.a4{--icon-color:#7FDDFF;--shadow-color:rgba(127,221,255,.05)}
 .features article h2{display:flex;align-items:center;font-size:var(--fs2);margin:0 0 var(--q) 0}
 .icon-wrap{display:flex;align-items:center;position:relative;justify-content:center;padding:var(--qh);margin-right:var(--qh);color:var(--icon-color)}
 .icon-wrap:before{position:absolute;content:"";display:block;top:0;left:0;width:100%;height:100%;background-color:var(--icon-color);opacity:.1}
@@ -3209,7 +3209,7 @@ textarea{resize:vertical;min-height:110px}
 
 /* ---------- servers page ---------- */
 .sv-hero{width:100%;padding:56px 24px 28px;
-  background:radial-gradient(700px 200px at 80% 0, rgba(244,5,82,.08), transparent 65%),
+  background:radial-gradient(700px 200px at 80% 0, rgba(248,72,208,.08), transparent 65%),
     repeating-linear-gradient(45deg, rgba(255,255,255,.02) 0 2px, transparent 2px 7px);
   border-bottom:1px solid var(--color-text-a10)}
 .sv-hero .in{max-width:76rem;margin:0 auto}
@@ -3298,7 +3298,7 @@ textarea{resize:vertical;min-height:110px}
 .mp-pic.p3{background:linear-gradient(135deg,#3a5c1d,#161923)}
 .mp-pic.p4{background:linear-gradient(135deg,#5c1d2e,#161923)}
 .mp-pic.p5{background:linear-gradient(135deg,#5c4a1d,#161923)}
-.mp-pic.p6{background:linear-gradient(135deg,#1d5c50,#161923)}
+.mp-pic.p6{background:linear-gradient(135deg,#123C58,#161923)}
 .mp-info{padding:14px 16px;display:flex;flex-direction:column;gap:6px;flex:1}
 .mp-name{color: #fff;font-weight:400;font-size:var(--fs1);display:flex;align-items:center;gap:6px}
 .mp-name .vf{color: #3ddc84;font-size:15px}
@@ -6348,8 +6348,8 @@ body.mp-standalone-body {
   transition: border-color 0.15s ease, box-shadow 0.15s ease !important;
 }
 .mp-navbar-filters .sixm-search-box:focus-within {
-  border-color: #00f8b9 !important;
-  box-shadow: 0 0 0 2px rgba(0, 248, 185, 0.18) !important;
+  border-color: #F848D0 !important;
+  box-shadow: 0 0 0 2px rgba(0, 192, 248, 0.18) !important;
 }
 .sixm-search-icon {
   display: inline-flex !important;
@@ -6376,9 +6376,9 @@ body.mp-standalone-body {
   border-radius: 4px !important;
   font-size: 0.74rem !important;
   font-weight: 600 !important;
-  background: rgba(0, 248, 185, 0.16) !important;
-  border: 1px solid rgba(0, 248, 185, 0.45) !important;
-  color: #5ef2be !important;
+  background: rgba(0, 192, 248, 0.16) !important;
+  border: 1px solid rgba(0, 192, 248, 0.45) !important;
+  color: #7FDDFF !important;
   cursor: pointer !important;
 }
 .sixm-search-chip.neg {
@@ -6428,14 +6428,14 @@ body.mp-standalone-body {
   flex-shrink: 0 !important;
 }
 .sixm-ctrl-btn:hover {
-  border-color: #00f8b9 !important;
+  border-color: #F848D0 !important;
   color: #fff !important;
   background: rgba(0, 147, 180, 0.22) !important;
 }
 .sixm-filter-badge {
   padding: 1px 6px !important;
   border-radius: 999px !important;
-  background: #00f8b9 !important;
+  background: #F848D0 !important;
   color: #0b0e14 !important;
   font-size: 0.7rem !important;
   font-weight: 800 !important;
@@ -6537,8 +6537,8 @@ body.mp-standalone-body {
   color: #fff !important;
 }
 .sixm-facet-item.inc {
-  background: rgba(0, 248, 185, 0.18) !important;
-  color: #5ef2be !important;
+  background: rgba(0, 192, 248, 0.18) !important;
+  color: #7FDDFF !important;
 }
 .sixm-facet-item.exc {
   background: rgba(239, 68, 68, 0.18) !important;
@@ -6615,12 +6615,12 @@ body.mp-standalone-body {
 }
 .sixm-server-row:hover {
   background: rgba(47, 123, 255, 0.16) !important;
-  border-color: rgba(0, 248, 185, 0.42) !important;
+  border-color: rgba(0, 192, 248, 0.42) !important;
 }
 .sixm-server-row.selected {
-  background: linear-gradient(90deg, rgba(0, 248, 185, 0.14), rgba(47, 123, 255, 0.22)) !important;
-  border-color: #00f8b9 !important;
-  box-shadow: inset 3px 0 0 #00f8b9 !important;
+  background: linear-gradient(90deg, rgba(0, 192, 248, 0.14), rgba(47, 123, 255, 0.22)) !important;
+  border-color: #F848D0 !important;
+  box-shadow: inset 3px 0 0 #F848D0 !important;
 }
 
 .sixm-srv-icon-fallback {
@@ -6631,7 +6631,7 @@ body.mp-standalone-body {
   justify-content: center !important;
   font-weight: 800 !important;
   font-size: 1.05rem !important;
-  color: #00f8b9 !important;
+  color: #F848D0 !important;
   background: linear-gradient(135deg, #1e293b, #0f172a) !important;
 }
 
@@ -6682,8 +6682,8 @@ body.mp-standalone-body {
   height: 32px !important;
   padding: 0 13px !important;
   border-radius: 5px !important;
-  border: 1px solid rgba(0, 248, 185, 0.5) !important;
-  background: linear-gradient(135deg, #2F7BFF, #0093b4) !important;
+  border: 1px solid rgba(0, 192, 248, 0.5) !important;
+  background: linear-gradient(135deg, #2F7BFF, #00C0F8) !important;
   color: #ffffff !important;
   font-size: 0.78rem !important;
   font-weight: 700 !important;
@@ -6720,9 +6720,9 @@ body.mp-standalone-body {
   flex-shrink: 0 !important;
 }
 .sixm-power-pill {
-  border: 1px solid rgba(0, 248, 185, 0.35) !important;
-  background: rgba(0, 248, 185, 0.12) !important;
-  color: #00f8b9 !important;
+  border: 1px solid rgba(0, 192, 248, 0.35) !important;
+  background: rgba(0, 192, 248, 0.12) !important;
+  color: #F848D0 !important;
   cursor: pointer !important;
   padding: 3px 8px !important;
   border-radius: 4px !important;
@@ -6774,7 +6774,7 @@ body.mp-standalone-body {
   text-decoration: none !important;
 }
 .sixm-btn-primary {
-  background: linear-gradient(135deg, #2F7BFF 0%, #00b4d8 100%) !important;
+  background: linear-gradient(135deg, #2F7BFF 0%, #00C0F8 100%) !important;
   color: #fff !important;
   box-shadow: 0 8px 20px rgba(47, 123, 255, 0.3) !important;
 }
@@ -6835,7 +6835,7 @@ body.afx-hc-body {
   background-color: #0b0e14;
   background-image:
     radial-gradient(circle at 18% 12%, rgba(47, 123, 255, 0.16), transparent 45%),
-    radial-gradient(circle at 82% 86%, rgba(0, 248, 185, 0.10), transparent 45%);
+    radial-gradient(circle at 82% 86%, rgba(0, 192, 248, 0.10), transparent 45%);
   color: #f0f4f8;
 }
 
@@ -6965,7 +6965,7 @@ textarea.finput:focus {
   box-shadow: 0 0 0 2px rgba(47, 123, 255, 0.25);
 }
 .btn.primary {
-  background: linear-gradient(135deg, #2F7BFF 0%, #0093b4 100%);
+  background: linear-gradient(135deg, #2F7BFF 0%, #00C0F8 100%);
   color: #fff;
   border-color: rgba(86, 212, 232, 0.35);
 }
@@ -7004,11 +7004,11 @@ textarea.finput:focus {
 /* ============ SIXM UI refresh: keymaster stats, upvote slider, modern cards ============ */
 .afx-km-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin:0 0 20px}
 .afx-km-stat{background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.09);border-radius:12px;padding:16px 18px;display:flex;flex-direction:column;gap:2px;transition:border-color .18s,transform .18s}
-.afx-km-stat:hover{border-color:rgba(0,248,185,0.35);transform:translateY(-2px)}
+.afx-km-stat:hover{border-color:rgba(0,192,248,0.35);transform:translateY(-2px)}
 .afx-km-stat-label{font-size:0.72rem;text-transform:uppercase;letter-spacing:0.09em;color: rgba(255,255,255,0.92);font-weight:700}
 .afx-km-stat-value{font-size:1.75rem;color: #fff;line-height:1.1;letter-spacing:-0.02em}
 .afx-km-stat-sub{font-size:0.78rem;color: rgba(255,255,255,0.92)}
-.afx-km-slider{-webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:99px;background:linear-gradient(90deg,#2F7BFF,#00f8b9);outline:none;margin:10px 0 2px;cursor:pointer}
+.afx-km-slider{-webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:99px;background:linear-gradient(90deg,#2F7BFF,#F848D0);outline:none;margin:10px 0 2px;cursor:pointer}
 .afx-km-slider::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid #2F7BFF;box-shadow:0 2px 10px rgba(47,123,255,0.5);cursor:grab}
 .afx-km-slider::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid #2F7BFF;box-shadow:0 2px 10px rgba(47,123,255,0.5);cursor:grab}
 
@@ -7030,7 +7030,7 @@ textarea.finput:focus {
 /* homepage quick links */
 .sixm-quick-links{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}
 .sixm-quick-links a{font-size:0.8rem;font-weight:600;color: rgba(255,255,255,0.92);padding:7px 14px;border:1px solid rgba(255,255,255,0.14);border-radius:99px;text-decoration:none;transition:all .16s}
-.sixm-quick-links a:hover{color: #fff;border-color:rgba(0,248,185,0.55);background:rgba(0,248,185,0.1);transform:translateY(-2px)}
+.sixm-quick-links a:hover{color: #fff;border-color:rgba(0,192,248,0.55);background:rgba(0,192,248,0.1);transform:translateY(-2px)}
 .fx article{transition:transform .18s,box-shadow .18s,border-color .18s}
 .fx article:hover{transform:translateY(-4px);box-shadow:0 14px 36px rgba(2,10,28,0.5);border-color:rgba(47,123,255,0.4)}
 
@@ -7045,7 +7045,7 @@ textarea.finput:focus {
 #sixm-server-search,.sixm-facet-search input,#sixm-facet-search{border-radius:10px !important;border:1px solid rgba(229,238,255,0.12) !important;background:rgba(20,27,42,0.7) !important;transition:border-color .15s,box-shadow .15s}
 #sixm-server-search:focus{border-color:rgba(47,123,255,0.6) !important;box-shadow:0 0 0 3px rgba(47,123,255,0.18)}
 .sixm-connect-btn{border-radius:10px;font-weight:700;transition:all .15s}
-.sixm-connect-btn:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(0,248,185,0.35)}
+.sixm-connect-btn:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(0,192,248,0.35)}
 .mp-list-col-header{letter-spacing:0.02em}
 .sixm-facet-list .sixm-facet-item{border-radius:8px;transition:background .14s}
 .sixm-facet-list .sixm-facet-item:hover{background:rgba(47,123,255,0.14)}
