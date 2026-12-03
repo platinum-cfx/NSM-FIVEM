@@ -52,7 +52,7 @@ function Invoke-SetupSubmodules {
             $moduleName = $pathToName[$submodule.Path]
             $configuredPath = git config -f .gitmodules --get "submodule.$moduleName.path"
             if ($configuredPath -ne $submodule.Path) {
-                throw "SIXM .gitmodules path mismatch for $moduleName: $configuredPath"
+                throw "SIXM .gitmodules path mismatch for ${moduleName}: $configuredPath"
             }
 
             $SubmodulePath = $submodule.Path
