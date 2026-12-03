@@ -31,19 +31,19 @@ jobs:
         run: git config --global core.symlinks true
 
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 1
           persist-credentials: false
 
       - name: Set up Go for the SIXM installer
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version: '1.22'
           cache-dependency-path: sixm/tools/sixm-installer/go.mod
 
       - name: Set up Python for SIXM packaging checks
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 
@@ -100,11 +100,31 @@ jobs:
           }
 
       - name: Build the SIXM client from source
+        id: build-sixm-source
         shell: pwsh
         run: |
+          $buildLog = Join-Path $env:RUNNER_TEMP 'sixm-client-build.log'
           Set-Location code/tools/ci
-          & .\build_client.ps1
-          if ($LASTEXITCODE -ne 0) { throw 'SIXM client source build failed' }
+          & pwsh -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass `
+            -File .\build_client.ps1 2>&1 |
+            Tee-Object -FilePath $buildLog
+          $buildExitCode = $LASTEXITCODE
+          if ($buildExitCode -ne 0) {
+            $tail = (Get-Content -Path $buildLog -Tail 20 | ForEach-Object { [string]$_ } | Where-Object { $_ }) -join ' | '
+            if ($tail.Length -gt 6000) { $tail = $tail.Substring($tail.Length - 6000) }
+            $tail = $tail -replace '%', '%25' -replace "`r", '%0D' -replace "`n", '%0A' -replace ':', '%3A' -replace ',', '%2C'
+            Write-Host "::error title=SIXM source build failed::exit=$buildExitCode; $tail"
+            exit $buildExitCode
+          }
+
+      - name: Upload SIXM source-build log on failure
+        if: failure() && steps.build-sixm-source.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with:
+          name: sixm-client-build-log-${{ github.run_id }}
+          path: ${{ runner.temp }}/sixm-client-build.log
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Stage and package SIXM client artifacts
         shell: pwsh
@@ -143,7 +163,7 @@ jobs:
 
       - name: Upload candidate client artifacts
         if: success()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sixm-client-candidate-${{ github.run_id }}
           path: |
