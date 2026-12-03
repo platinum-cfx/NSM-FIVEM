@@ -1,0 +1,85 @@
+{{template "head" .}}
+<section style="max-width:1000px;margin:0 auto;padding:2.5rem 2rem 4rem">
+  <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px">
+    <a class="btn ghost sm" href="/admin/users">&larr; Staff Control Panel</a>
+    <a class="btn ghost sm" href="/admin/google">Google Sign-In</a>
+  </div>
+  <div style="display:inline-flex;align-items:center;gap:8px;padding:4px 12px;border-radius:999px;background:rgba(47,123,255,0.16);border:1px solid rgba(47,123,255,0.42);color:#60a5fa;font-size:0.76rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px">
+    &#128272; AFX Administration
+  </div>
+  <h1 style="margin:0;font-size:2rem;font-weight:800;letter-spacing:-0.02em">Email Delivery</h1>
+  <p class="muted" style="margin:6px 0 22px;font-size:0.95rem;max-width:70ch">
+    NSM sends 6-digit email verification codes and support replies through your mailbox.
+    Enter the SMTP login for <strong>support@nsmultiplayer.com</strong> below; it is saved on this server.
+  </p>
+
+  {{if .Msg}}<div style="margin-bottom:1.25rem;padding:12px 16px;border-radius:10px;background:rgba(16,185,129,0.16);border:1px solid rgba(16,185,129,0.45);color:#a7f3d0;font-weight:600">&#10003; {{.Msg}}</div>{{end}}
+  {{if .Error}}<div style="margin-bottom:1.25rem;padding:12px 16px;border-radius:10px;background:rgba(239,68,68,0.16);border:1px solid rgba(239,68,68,0.45);color:#fecaca;font-weight:600">&#9888; {{.Error}}</div>{{end}}
+
+  <div style="display:flex;align-items:center;gap:12px;padding:14px 18px;border-radius:12px;margin-bottom:22px;border:1px solid {{if .Configured}}rgba(16,185,129,0.5);background:rgba(16,185,129,0.12){{else}}rgba(239,68,68,0.45);background:rgba(239,68,68,0.1){{end}}">
+    <span style="font-size:1.4rem">{{if .Configured}}&#9989;{{else}}&#9940;{{end}}</span>
+    <div>
+      <div style="font-weight:800;color:#fff">{{if .Configured}}Email delivery is working{{else}}Email delivery is OFF{{end}}</div>
+      <div class="muted" style="font-size:0.85rem">
+        {{if .Configured}}Via <code>{{.Host}}:{{.Port}}</code>{{if .SmtpUser}} as <code>{{.SmtpUser}}</code>{{end}} &middot; from {{.Source}}{{else}}Verification codes are currently <strong>not</strong> emailed. Registration still works, but until SMTP is set up nobody can receive a code.{{end}}
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="padding:22px;border-radius:14px;margin-bottom:22px">
+    <h2 style="margin:0 0 4px;font-size:1.12rem">SMTP settings</h2>
+    <p class="muted" style="margin:0 0 16px;font-size:0.86rem">
+      Gmail: <code>smtp.gmail.com</code> / 587 with an App Password (Google Account &rarr; Security &rarr; 2-Step Verification &rarr; App passwords).
+      Zoho: <code>smtp.zoho.com</code> / 465 or 587. Most providers need an app password, not your normal password.
+    </p>
+    <form method="post" action="/admin/mail">
+      <input type="hidden" name="action" value="save">
+      <div style="display:grid;grid-template-columns:2fr 1fr;gap:14px;margin-bottom:14px">
+        <div>
+          <label class="muted" style="display:block;font-size:0.82rem;font-weight:700;margin-bottom:6px">SMTP host</label>
+          <input class="inp" type="text" name="host" value="{{.Host}}" placeholder="smtp.zoho.com" autocomplete="off" spellcheck="false" style="width:100%" required>
+        </div>
+        <div>
+          <label class="muted" style="display:block;font-size:0.82rem;font-weight:700;margin-bottom:6px">Port</label>
+          <input class="inp" type="text" name="port" value="{{if .Port}}{{.Port}}{{else}}587{{end}}" placeholder="587" inputmode="numeric" style="width:100%">
+        </div>
+      </div>
+      <label class="muted" style="display:block;font-size:0.82rem;font-weight:700;margin-bottom:6px">SMTP username</label>
+      <input class="inp" type="text" name="user" value="{{.SmtpUser}}" placeholder="support@nsmultiplayer.com" autocomplete="off" spellcheck="false" style="width:100%;margin-bottom:14px">
+      <label class="muted" style="display:block;font-size:0.82rem;font-weight:700;margin-bottom:6px">SMTP password {{if .HasPass}}<span style="font-weight:500">(leave blank to keep the saved one)</span>{{end}}</label>
+      <input class="inp" type="password" name="pass" placeholder="{{if .HasPass}}••••••••{{else}}app password{{end}}" autocomplete="new-password" style="width:100%;margin-bottom:14px">
+      <label class="muted" style="display:block;font-size:0.82rem;font-weight:700;margin-bottom:6px">From address</label>
+      <input class="inp" type="email" name="from" value="{{if .From}}{{.From}}{{else}}support@nsmultiplayer.com{{end}}" placeholder="support@nsmultiplayer.com" style="width:100%;margin-bottom:16px">
+      <button class="btn primary" type="submit">Save SMTP settings</button>
+    </form>
+    {{if .SavedExists}}
+    <form method="post" action="/admin/mail" style="margin-top:12px">
+      <input type="hidden" name="action" value="clear">
+      <button class="btn ghost sm" type="submit">Remove saved SMTP settings</button>
+    </form>
+    {{end}}
+  </div>
+
+  <div class="card" style="padding:22px;border-radius:14px;margin-bottom:22px">
+    <h2 style="margin:0 0 4px;font-size:1.12rem">Send a test email</h2>
+    <p class="muted" style="margin:0 0 14px;font-size:0.86rem">Proves delivery end to end before trusting it with real signups.</p>
+    <form method="post" action="/admin/mail" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+      <input type="hidden" name="action" value="test">
+      <label class="muted" style="flex:1;min-width:240px;font-size:0.82rem;font-weight:700">Send to
+        <input class="inp" type="email" name="test_to" value="{{.TestDefault}}" placeholder="you@example.com" style="width:100%;margin-top:6px" required>
+      </label>
+      <button class="btn ghost" type="submit">Send test email</button>
+    </form>
+  </div>
+
+  <details class="card" style="padding:18px 22px;border-radius:14px">
+    <summary style="cursor:pointer;font-weight:700">How verification works now</summary>
+    <ul class="muted" style="font-size:0.86rem;margin:12px 0 0;padding-left:20px;line-height:1.8">
+      <li>A new account gets a random 6-digit code, emailed to the address they signed up with.</li>
+      <li>Until they enter it, their email stays unverified — the code is <strong>not</strong> shown on the page for real visitors.</li>
+      <li>The code is only displayed on screen for <code>127.0.0.1</code> (local development on the same machine).</li>
+      <li>Google sign-in accounts are verified by Google, so they skip this step.</li>
+    </ul>
+  </details>
+</section>
+{{template "foot" .}}

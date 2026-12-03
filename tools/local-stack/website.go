@@ -5,6 +5,7 @@ package main
 import (
 	"embed"
 	"encoding/json"
+	"fmt"
 	"html/template"
 	"io/fs"
 	"log"
@@ -13,6 +14,7 @@ import (
 	"os"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -32,11 +34,63 @@ func cleanHostname(s string) string {
 	return s
 }
 
+// safeWebsiteURL normalizes a user-entered profile website for use as an
+// href. A bare host ("nsmultiplayer.com") used to render as a relative link
+// and navigated to a broken page; non-http(s) schemes (javascript:, data:,
+// ...) are dropped so the field can never inject a script URL.
+func safeWebsiteURL(s string) string {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return ""
+	}
+	low := strings.ToLower(s)
+	if strings.HasPrefix(low, "http://") || strings.HasPrefix(low, "https://") {
+		return s
+	}
+	if strings.HasPrefix(low, "//") || strings.HasPrefix(s, "/") || strings.HasPrefix(s, "#") ||
+		strings.ContainsAny(s, " \t\r\n<>\"'") {
+		return ""
+	}
+	// A scheme-like prefix ("javascript:alert", "data:text/html") is refused;
+	// a colon followed by digits is a host:port and stays allowed.
+	if i := strings.IndexByte(s, ':'); i >= 0 {
+		rest := s[i+1:]
+		if rest == "" || rest[0] < '0' || rest[0] > '9' {
+			return ""
+		}
+	}
+	return "https://" + s
+}
+
+// fmtCompact renders large counts the way the site shows them: 1100 -> "1.1k",
+// 2200 -> "2.2k", 1500000 -> "1.5m".
+func fmtCompact(n int64) string {
+	switch {
+	case n >= 1000000:
+		return strings.TrimRight(strings.TrimRight(fmt.Sprintf("%.1f", float64(n)/1000000), "0"), ".") + "m"
+	case n >= 1000:
+		return strings.TrimRight(strings.TrimRight(fmt.Sprintf("%.1f", float64(n)/1000), "0"), ".") + "k"
+	default:
+		return strconv.FormatInt(n, 10)
+	}
+}
+
 func initSite() {
 	if forum == nil {
 		loadForum()
 	}
-	tmpl = template.Must(template.ParseFS(siteFS, "site/templates/*.tmpl"))
+	tmpl = template.Must(template.New("").Funcs(template.FuncMap{
+		"kfmt":       fmtCompact,
+		"websiteURL": safeWebsiteURL,
+		"list":       func(v ...interface{}) []interface{} { return v },
+		"slice1":  func(s string) string { if s == "" { return "?" }; r := []rune(s); return string(r[0]) },
+		"unixfmt": func(t int64) string {
+			if t <= 0 {
+				return "—"
+			}
+			return time.Unix(t, 0).Format("2 Jan 2006 15:04")
+		},
+	}).ParseFS(siteFS, "site/templates/*.tmpl"))
 }
 
 func accountCount() int64 {
@@ -67,8 +121,19 @@ func renderPage(w http.ResponseWriter, r *http.Request, name string, data map[st
 		}
 	}
 	data["HasPendingClientAuth"] = hasPendingClientAuth()
+	data["GoogleEnabled"] = googleEnabled()
+	data["StripeEnabled"] = stripeEnabled()
+	data["UnreadNotifCount"] = unreadNotificationCount(currentUser(r))
 	data["Year"] = time.Now().Year()
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	// Pages are per-user and change with every deploy — no cache anywhere may
+	// keep a copy, or link clicks serve yesterday's page until a manual
+	// reload (the "need to reload to see it" bug). no-store plus the legacy
+	// pragmas covers browsers and older proxies alike.
+	w.Header().Set("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
+	w.Header().Set("Pragma", "no-cache")
+	w.Header().Set("Expires", "0")
+	w.Header().Set("Vary", "Cookie")
 	if err := tmpl.ExecuteTemplate(w, name, data); err != nil {
 		log.Printf("template %s: %v", name, err)
 	}
@@ -115,9 +180,16 @@ func liveServers() []map[string]interface{} {
 		upv := int(d.UpvotePower)
 		burst := int(d.BurstPower)
 		featured := isFeaturedServer(ep)
+		private := d.Vars["nsm_private"] == "1"
+		joinCode := joinCodeForEndpointLookup(ep)
+		joinID := joinCode
+		if joinID == "" {
+			joinID = ep
+		}
 		out = append(out, map[string]interface{}{
 			// Template fields
 			"EndPoint":         ep,
+			"JoinCode":         joinCode,
 			"Hostname":         d.Hostname,
 			"CleanName":        clean,
 			"Initial":          initial,
@@ -129,6 +201,7 @@ func liveServers() []map[string]interface{} {
 			"Upvotes":          upv,
 			"BurstPower":       burst,
 			"Featured":         featured,
+			"Private":          private,
 			"Tags":             tags,
 			"Locale":           locale,
 			"Country":          country,
@@ -145,7 +218,7 @@ func liveServers() []map[string]interface{} {
 			"ServerVersion":      d.Server,
 			// Client JS fields (matching NSM.exe cfx-ui IServerView)
 			"id":               ep,
-			"joinId":           ep,
+			"joinId":           joinID,
 			"rawName":          d.Hostname,
 			"hostname":         d.Hostname,
 			"name":             clean,
@@ -276,9 +349,20 @@ func serverDetailPage(w http.ResponseWriter, r *http.Request) {
 	if unesc, err := url.PathUnescape(ep); err == nil && unesc != "" {
 		ep = strings.TrimSpace(unesc)
 	}
+	renderServerDetail(w, r, ep, joinCodeForEndpointLookup(ep))
+}
+
+// renderServerDetail renders the server landing page. joinCode (when set) is
+// the opaque share code shown instead of the raw endpoint so public pages
+// never display server IPs.
+func renderServerDetail(w http.ResponseWriter, r *http.Request, ep, joinCode string) {
 	d := reg.get(ep)
 	if d == nil {
-		renderPage(w, r, "server_missing.tmpl", map[string]interface{}{"Title": "Server Offline - NSM", "EndPoint": ep})
+		missDisplay := ep
+		if joinCode != "" {
+			missDisplay = joinCode
+		}
+		renderPage(w, r, "server_missing.tmpl", map[string]interface{}{"Title": "Server Offline - NSM", "EndPoint": missDisplay, "JoinCode": joinCode, "JoinID": missDisplay})
 		return
 	}
 	applyMods(ep, d)
@@ -304,14 +388,21 @@ func serverDetailPage(w http.ResponseWriter, r *http.Request) {
 	}
 	reg.mu.RUnlock()
 
+	joinID := joinCode
+	if joinID == "" {
+		joinID = ep
+	}
 	renderPage(w, r, "server.tmpl", map[string]interface{}{
 		"Title":         cleanHostname(d.Hostname) + " - Server List - NSM",
 		"CleanName":     cleanHostname(d.Hostname),
 		"EndPoint":      ep,
+		"JoinCode":      joinCode,
+		"JoinID":        joinID,
 		"Srv":           d,
 		"Upvotes":       int(d.UpvotePower),
 		"Voted":         voted,
 		"Featured":      isFeaturedServer(ep),
+		"Private":       d.Vars["nsm_private"] == "1",
 		"OwnerUsername": ownerUsername,
 	})
 }
@@ -344,11 +435,21 @@ func supportPage(w http.ResponseWriter, r *http.Request) {
 	isStaff := u != nil && u.IsStaffOrHigher()
 	var myTickets []map[string]interface{}
 	var allTickets []map[string]interface{}
+	var closedLog []map[string]interface{}
 	accMu.Lock()
 	if acc != nil && u != nil {
 		for i := len(acc.SupportTickets) - 1; i >= 0; i-- {
 			tk := acc.SupportTickets[i]
-			if tk.RequesterID == u.ID || strings.EqualFold(tk.RequesterUsername, u.Username) {
+			isMine := tk.RequesterID == u.ID || strings.EqualFold(tk.RequesterUsername, u.Username)
+			if tk.Status == "Closed" {
+				// Closed tickets vanish from the working lists and are kept as
+				// a read-only log entry of what the request was about.
+				if isMine || isStaff {
+					closedLog = append(closedLog, buildSupportTicketView(&tk))
+				}
+				continue
+			}
+			if isMine {
 				myTickets = append(myTickets, buildSupportTicketView(&tk))
 			}
 			if isStaff {
@@ -364,7 +465,9 @@ func supportPage(w http.ResponseWriter, r *http.Request) {
 		"Tickets":    myTickets,
 		"MyTickets":  myTickets,
 		"AllTickets": allTickets,
+		"ClosedLog":  closedLog,
 		"IsStaff":    isStaff,
+		"CanSubmit":  u != nil,
 		"Error":      r.URL.Query().Get("error"),
 		"Msg":        r.URL.Query().Get("msg"),
 	})
@@ -434,31 +537,82 @@ func apiServersLive(w http.ResponseWriter, r *http.Request) {
 
 // ---- router assembly (Go 1.22 patterns) ----
 
+// staticCache applies the caching policy for static assets. Assets are only
+// cached briefly and must revalidate: intermediaries that key caches by path
+// (ignoring ?v=) previously pinned stale CSS for up to a year, which mixed
+// old and new stylesheets and made pages look "messed up".
+func staticCache(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "public, max-age=300, must-revalidate")
+		h.ServeHTTP(w, r)
+	})
+}
+
+// versionedStatic serves a static tree accepting optional per-build PATH
+// segments (/css/v093e/style.css -> /css/style.css). The version lives in
+// the path because some reverse proxies key their caches by path and ignore
+// query strings and cache headers — path versioning guarantees each build
+// fetches fresh bytes instead of a stale cached copy.
+func versionedStatic(prefix string, fsys fs.FS) http.Handler {
+	fileH := http.StripPrefix(prefix, http.FileServer(http.FS(fsys)))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rest := strings.TrimPrefix(r.URL.Path, prefix)
+		if i := strings.IndexByte(rest, '/'); i > 0 && strings.HasPrefix(rest[:i], "v") {
+			r2 := r.Clone(r.Context())
+			r2.URL.Path = prefix + rest[i+1:]
+			staticCache(fileH).ServeHTTP(w, r2)
+			return
+		}
+		staticCache(fileH).ServeHTTP(w, r)
+	})
+}
+
 func buildMux() *http.ServeMux {
 	mux := http.NewServeMux()
 	registerUIRoutes(mux)
 
-	// static
+	// static — assets are addressed with per-build versioned PATHS
+	// (/css/v093e/style.css) so path-keyed proxy caches can never serve a
+	// stale mix of stylesheets
 	static, _ := fs.Sub(siteFS, "site/static")
-	mux.Handle("/css/", http.StripPrefix("/css/", http.FileServer(http.FS(static))))
-	mux.Handle("/js/", http.StripPrefix("/js/", http.FileServer(http.FS(static))))
-	mux.Handle("/img/", http.StripPrefix("/img/", http.FileServer(http.FS(static))))
-	mux.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.FS(static))))
+	mux.Handle("/css/", versionedStatic("/css/", static))
+	mux.Handle("/js/", versionedStatic("/js/", static))
+	mux.Handle("/img/", versionedStatic("/img/", static))
+	mux.Handle("/static/", versionedStatic("/static/", static))
 
 	// pages
 	mux.HandleFunc("GET /{$}", homePage)
+	mux.HandleFunc("GET /status", statusPage)
+	registerHostingRoutes(mux)
+	mux.HandleFunc("GET /api/status", apiStatus)
 	mux.HandleFunc("GET /servers", serversPage)
 	mux.HandleFunc("GET /servers/{ep}", serverDetailPage)
 	mux.HandleFunc("GET /join/{ep}", func(w http.ResponseWriter, r *http.Request) {
-		ep := strings.TrimSpace(r.PathValue("ep"))
-		if unesc, err := url.PathUnescape(ep); err == nil && unesc != "" {
-			ep = strings.TrimSpace(unesc)
+		raw := strings.TrimSpace(r.PathValue("ep"))
+		if unesc, err := url.PathUnescape(raw); err == nil && unesc != "" {
+			raw = strings.TrimSpace(unesc)
 		}
+		// Opaque join codes (like cfx.re/join/zjjkkky) hide the server IP.
+		code := strings.ToLower(raw)
+		if isJoinCode(code) {
+			ep, ok := resolveJoinCode(code)
+			if !ok {
+				w.WriteHeader(http.StatusNotFound)
+				renderPage(w, r, "server_missing.tmpl", map[string]interface{}{"Title": "Server Not Found - NSM", "EndPoint": code})
+				return
+			}
+			w.Header().Set("X-CitizenFX-Url", "http://"+ep+"/")
+			w.Header().Set("Location", "https://nsmultiplayer.com/join/"+code)
+			renderServerDetail(w, r, ep, code)
+			return
+		}
+		// Legacy /join/<ip:port> form — kept for compatibility.
+		ep := raw
 		if ep != "" {
 			w.Header().Set("X-CitizenFX-Url", "http://"+ep+"/")
 			w.Header().Set("Location", "https://nsmultiplayer.com/join/"+ep)
 		}
-		serverDetailPage(w, r)
+		renderServerDetail(w, r, ep, joinCodeForEndpointLookup(ep))
 	})
 	mux.HandleFunc("POST /servers/{ep}/upvote", func(w http.ResponseWriter, r *http.Request) { upvoteServer(w, r, r.PathValue("ep")) })
 	mux.HandleFunc("POST /servers/{ep}/feature", func(w http.ResponseWriter, r *http.Request) { featureServer(w, r, r.PathValue("ep")) })
@@ -475,6 +629,7 @@ func buildMux() *http.ServeMux {
 	mux.HandleFunc("GET /account", accountPage)
 	mux.HandleFunc("GET /verify-email", verifyEmailPage)
 	mux.HandleFunc("POST /account/verify-email", accountVerifyEmail)
+	mux.HandleFunc("POST /account/verify-email/resend", accountResendVerifyEmail)
 	mux.HandleFunc("POST /account/resend-verify", accountResendVerifyEmail)
 	mux.HandleFunc("POST /account/2fa", accountConfigure2FA)
 	mux.HandleFunc("POST /account/friends", accountFriendAction)
@@ -524,13 +679,18 @@ func buildMux() *http.ServeMux {
 	mux.HandleFunc("GET /forum/t/{id}", forumTopicPage)
 	mux.HandleFunc("POST /forum/t/{id}/reply", forumReplyTopic)
 	mux.HandleFunc("POST /forum/t/{id}/like/{postId}", forumLikePost)
+	mux.HandleFunc("POST /forum/t/{id}/watch", forumWatchTopic)
 	mux.HandleFunc("POST /forum/t/{id}/mod/{action}", forumModerateTopic)
 	mux.HandleFunc("GET /api/forum/realtime", serveForumRealtimeJSON)
+	mux.HandleFunc("GET /api/notifications", apiNotifications)
 
 	// Keymaster
 	mux.HandleFunc("GET /keymaster", keymasterPage)
 	mux.HandleFunc("POST /keymaster/create", keymasterCreateForm)
+	mux.HandleFunc("POST /keymaster/upvotes", keymasterUpvotesForm)
 	mux.HandleFunc("POST /keymaster/{id}/revoke", keymasterRevokeForm)
+	mux.HandleFunc("GET /auth/google", googleAuthStart)
+	mux.HandleFunc("GET /auth/google/callback", googleAuthCallback)
 
 	// In-App Client Login & Discourse API Bridge
 	mux.HandleFunc("/user-api-key/new", serveUserAPIKeyNew)
@@ -568,7 +728,19 @@ func buildMux() *http.ServeMux {
 	mux.HandleFunc("/l/api/validate/discourse", serveValidateDiscourse)
 
 	// staff admin
+	mux.HandleFunc("GET /admin/mail", adminMailPage)
+	mux.HandleFunc("POST /admin/mail", adminMailPage)
+	mux.HandleFunc("GET /admin/google", adminGooglePage)
+	mux.HandleFunc("POST /admin/google", adminGooglePage)
+	mux.HandleFunc("GET /admin/payments", adminPaymentsPage)
+	mux.HandleFunc("POST /admin/payments", adminPaymentsPage)
 	mux.HandleFunc("GET /admin/users", adminUsersPage)
+
+	// Stripe billing (real payments)
+	mux.HandleFunc("POST /billing/checkout", billingCheckout)
+	mux.HandleFunc("GET /billing/success", billingSuccess)
+	mux.HandleFunc("GET /billing/cancel", billingCancel)
+	mux.HandleFunc("POST /api/stripe/webhook", stripeWebhook)
 	mux.HandleFunc("POST /admin/users/{id}/role", adminSetRole)
 	mux.HandleFunc("POST /admin/users/{id}/partner", adminTogglePartner)
 	mux.HandleFunc("POST /admin/users/{id}/ban", adminBanUser)
@@ -578,6 +750,7 @@ func buildMux() *http.ServeMux {
 	mux.HandleFunc("POST /api/auth/login", apiLogin)
 	mux.HandleFunc("POST /api/auth/register", apiRegister)
 	mux.HandleFunc("POST /api/auth/logout", apiLogout)
+	mux.HandleFunc("GET /api/forum/user-card/{username}", apiForumUserCard)
 	mux.HandleFunc("GET /api/servers/live", apiServersLive)
 	mux.HandleFunc("GET /api/keymaster/keys", apiKeymasterList)
 	mux.HandleFunc("POST /api/keymaster/issue", apiKeymasterIssue)

@@ -1,0 +1,198 @@
+name: Build SIXM client candidate
+
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sixm-client-candidate-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-client:
+    runs-on: windows-2022
+    timeout-minutes: 350
+    defaults:
+      run:
+        working-directory: sixm
+    env:
+      CI: 'true'
+      CFX_DRY_RUN: 'true'
+      CFX_PRODUCT_NAME: 'fivem'
+      CI_COMMIT_REF_NAME: ${{ github.ref_name }}
+      CI_COMMIT_SHA: ${{ github.sha }}
+      CI_PROJECT_DIR: ${{ github.workspace }}/sixm
+    steps:
+      - name: Enable git symlinks
+        working-directory: ${{ github.workspace }}
+        run: git config --global core.symlinks true
+
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up Go for the SIXM installer
+        uses: actions/setup-go@v7
+        with:
+          go-version: '1.22'
+          cache-dependency-path: sixm/tools/sixm-installer/go.mod
+
+      - name: Set up Python for SIXM packaging checks
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Materialize SIXM symlinks as junctions
+        working-directory: ${{ github.workspace }}
+        shell: pwsh
+        run: |
+          $links = git ls-files -s -- sixm | Where-Object { $_ -match '^120000' }
+          foreach ($l in $links) {
+            $parts = $l -split '\s+'
+            $path = ($parts[3] -replace '^"', '' -replace '"$', '')
+            $target = (git cat-file -p $parts[1]).Trim()
+            $linkDir = Split-Path $path -Parent
+            $absTarget = Resolve-Path (Join-Path $linkDir $target) -ErrorAction SilentlyContinue
+            if ($absTarget) {
+              $item = Get-Item $path -Force -ErrorAction SilentlyContinue
+              if (-not $item.LinkType) {
+                Remove-Item $path -Force
+                New-Item -ItemType Junction -Path $path -Target $absTarget.Path | Out-Null
+                Write-Host "junction: $path -> $($absTarget.Path)"
+              }
+            } else {
+              Write-Host "WARN: symlink target missing for $path ($target)"
+            }
+          }
+
+      - name: Install MSYS2 for the Cfx prebuild
+        run: choco install -y msys2 --params "/InstallDir:C:\msys64"
+
+      - name: Install Python setuptools for node-gyp
+        shell: pwsh
+        run: |
+          python -m pip install --quiet setuptools
+          if ($LASTEXITCODE -ne 0) { throw 'Could not install setuptools for node-gyp' }
+
+      - name: Ensure Yarn is available
+        run: npm install -g yarn
+
+      - name: Validate SIXM packaging helpers
+        shell: pwsh
+        run: |
+          python -m py_compile tools/sixm-installer/prepare_client_archive.py tools/sixm-installer/build_client_artifact.py
+          if ($LASTEXITCODE -ne 0) { throw 'SIXM packaging Python compilation failed' }
+          python -m unittest discover -s tools/sixm-installer -p 'test_*.py' -v
+          if ($LASTEXITCODE -ne 0) { throw 'SIXM packaging Python tests failed' }
+          Push-Location tools/sixm-installer
+          try {
+            go test ./...
+            if ($LASTEXITCODE -ne 0) { throw 'SIXM installer Go tests failed' }
+            go vet ./...
+            if ($LASTEXITCODE -ne 0) { throw 'SIXM installer Go vet failed' }
+          } finally {
+            Pop-Location
+          }
+
+      - name: Build the SIXM client from source
+        id: build-sixm-source
+        shell: pwsh
+        run: |
+          $buildLog = Join-Path $env:RUNNER_TEMP 'sixm-client-build.log'
+          Set-Location code/tools/ci
+          & pwsh -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass `
+            -File .\build_client.ps1 2>&1 |
+            Tee-Object -FilePath $buildLog
+          $buildExitCode = $LASTEXITCODE
+          if ($buildExitCode -ne 0) {
+            $tail = (Get-Content -Path $buildLog -Tail 20 | ForEach-Object { [string]$_ } | Where-Object { $_ }) -join ' | '
+            if ($tail.Length -gt 6000) { $tail = $tail.Substring($tail.Length - 6000) }
+            $tail = $tail -replace '%', '%25' -replace "`r", '%0D' -replace "`n", '%0A' -replace ':', '%3A' -replace ',', '%2C'
+            Write-Host "::error title=SIXM source build failed::exit=$buildExitCode; $tail"
+            exit $buildExitCode
+          }
+
+      - name: Upload SIXM source-build log on failure
+        if: failure() && steps.build-sixm-source.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with:
+          name: sixm-client-build-log-${{ github.run_id }}
+          path: ${{ runner.temp }}/sixm-client-build.log
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Stage and package SIXM client artifacts
+        shell: pwsh
+        run: |
+          $artifactDir = Join-Path $env:RUNNER_TEMP 'sixm-client'
+          New-Item -ItemType Directory -Force -Path $artifactDir | Out-Null
+          $stagedZip = Join-Path $artifactDir 'SIXM-client-staged.zip'
+          $bootstrapper = Join-Path $artifactDir 'SIXM-Bootstrapper.exe'
+          $clientZip = Join-Path $artifactDir 'SIXM-client-v0.8.0-candidate.zip'
+          $installer = Join-Path $artifactDir 'SIXM.exe'
+
+          python tools/sixm-installer/prepare_client_archive.py `
+            --client-root caches/fivereborn `
+            --output $stagedZip
+          if ($LASTEXITCODE -ne 0) { throw 'Could not stage the SIXM client cache' }
+
+          python tools/sixm-installer/gen_syso.py
+          if ($LASTEXITCODE -ne 0) { throw 'Could not generate SIXM installer resources' }
+
+          Push-Location tools/sixm-installer
+          try {
+            go build -trimpath -ldflags '-s -w -H=windowsgui' -o $bootstrapper .
+            if ($LASTEXITCODE -ne 0) { throw 'Could not build the Windows SIXM installer bootstrapper' }
+          } finally {
+            Pop-Location
+          }
+
+          python tools/sixm-installer/build_client_artifact.py `
+            --base-zip $stagedZip `
+            --bootstrapper $bootstrapper `
+            --output-zip $clientZip `
+            --output-exe $installer `
+            --build-id sixm-0.8.0
+          if ($LASTEXITCODE -ne 0) { throw 'Could not package SIXM client artifacts' }
+          Get-FileHash -Algorithm SHA256 $clientZip, $installer | Format-Table -AutoSize
+
+      - name: Upload candidate client artifacts
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: sixm-client-candidate-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/sixm-client/SIXM.exe
+            ${{ runner.temp }}/sixm-client/SIXM-client-v0.8.0-candidate.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  publish-client-release:
+    needs: build-client
+    if: needs.build-client.result == 'success' && github.ref_name == 'arena/9edad32f-nsm-fivem'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Checkout release-safety helper
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Download SIXM candidate assets from this run
+        uses: actions/download-artifact@v8
+        with:
+          name: sixm-client-candidate-${{ github.run_id }}
+          path: sixm-release-assets
+
+      - name: Append SIXM assets to the existing NSM candidate release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash sixm/tools/sixm-installer/publish_client_release_assets.sh nsm-v0.8.0-candidate sixm-release-assets

@@ -1,0 +1,28 @@
+{{template "head" .}}
+<section style="max-width:720px;margin:0 auto;padding:3rem 2rem 4rem;text-align:center">
+  {{if .OK}}
+  <div style="font-size:3.2rem;line-height:1">&#9989;</div>
+  <h1 style="margin:14px 0 8px;font-size:1.9rem;font-weight:800;letter-spacing:-0.02em">Payment successful</h1>
+  <p class="muted" style="margin:0 auto 8px;font-size:0.98rem;max-width:52ch">
+    {{if .ItemName}}<strong style="color:#fff">{{.ItemName}}</strong> is now active on your account.{{else}}Your purchase is confirmed and being applied to your account.{{end}}
+  </p>
+  <p class="muted" style="margin:0 auto 26px;font-size:0.88rem;max-width:52ch">
+    A receipt is on its way to your email. You can manage or cancel your subscription anytime from Stripe's customer portal link in that receipt.
+  </p>
+  <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+    <a class="btn primary" href="/u/{{.User.Username}}?tab=pulse">View my Pulse tier</a>
+    <a class="btn ghost" href="/">Back to NSM</a>
+  </div>
+  {{else}}
+  <div style="font-size:3.2rem;line-height:1">&#128274;</div>
+  <h1 style="margin:14px 0 8px;font-size:1.9rem;font-weight:800;letter-spacing:-0.02em">Checkout cancelled</h1>
+  <p class="muted" style="margin:0 auto 26px;font-size:0.98rem;max-width:52ch">
+    No charge was made. If you meant to complete the purchase, head back to the Pulse tab and try again — or contact support if Stripe took money and your tier didn't activate.
+  </p>
+  <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+    <a class="btn primary" href="/u/{{.User.Username}}?tab=pulse">Back to Pulse</a>
+    <a class="btn ghost" href="/support">Contact support</a>
+  </div>
+  {{end}}
+</section>
+{{template "foot" .}}

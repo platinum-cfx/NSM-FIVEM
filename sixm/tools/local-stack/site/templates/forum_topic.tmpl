@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en" class="discourse-dark-theme">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{.Topic.Title}} - {{.Category.Name}} - AFX Forum</title>
+  <link rel="icon" type="image/png" href="/img/sixm-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/v093o/style.css">
+  <link rel="stylesheet" href="/css/v093o/discourse-glass.css">
+  <link rel="stylesheet" href="/css/v093o/forum-festive.css">
+  <link rel="stylesheet" href="/css/v093o/forum-ux.css">
+</head>
+<body class="dc-ember-body archetype-regular">
+  <!-- Discourse d-header -->
+  <header class="d-header">
+    <div class="d-header-wrap">
+      <div class="d-header-left">
+        <button type="button" class="btn-sidebar-toggle" onclick="sixmToggleSidebar(this)" title="Toggle sidebar" aria-expanded="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <a href="/" class="d-logo-link">
+          <img src="/img/sixm-icon.png" alt="SIXM" class="d-logo-mark">
+          {{if gt .UnreadNotifCount 0}}<span class="sixm-logo-dot" title="You have unread notifications"></span>{{end}}
+          <span class="d-logo-text">AFX <strong>Forum</strong></span>
+        </a>
+        <nav class="d-top-links">
+          <a href="/">nsmultiplayer.com</a>
+          <a href="/servers">Server List</a>
+          <a href="/keymaster">AFX Portal</a>
+          <a href="/marketplace">Marketplace</a>
+          <a href="/docs">Docs</a>
+          <a href="/support">Support</a>
+          {{if and .User .User.IsStaffOrHigher}}
+          <a href="/admin/users" style="color:#6ea8ff !important;font-weight:700">Staff</a>
+          {{end}}
+        </nav>
+      </div>
+
+      <div class="d-header-icons">
+        <form method="get" action="/forum" class="d-header-search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="search" name="q" placeholder="Search AFX Forum...">
+        </form>
+
+        {{if .User}}
+        <div class="sixm-bell-wrap">
+          <button type="button" class="d-header-bell" id="sixm-bell-btn" title="Notifications{{if gt .UnreadNotifCount 0}} ({{.UnreadNotifCount}} unread){{end}}" aria-haspopup="true" aria-expanded="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            {{if gt .UnreadNotifCount 0}}<span class="sixm-bell-badge" id="sixm-bell-badge">{{.UnreadNotifCount}}</span>{{end}}
+          </button>
+          <div class="sixm-bell-dropdown" id="sixm-bell-dropdown" hidden>
+            <div class="sixm-bell-head">Notifications</div>
+            <div class="sixm-bell-list" id="sixm-bell-list"><div class="sixm-bell-empty">Loading…</div></div>
+            <a class="sixm-bell-foot" href="/u/{{.User.Username}}?tab=notifications">View all notifications</a>
+          </div>
+        </div>
+        <a href="/u/{{.User.Username}}" class="d-header-user" title="{{.User.EffectiveDisplayName}} (@{{.User.Username}})">
+          <img src="{{.User.AvatarPath}}" alt="{{.User.Username}}" class="d-header-avatar">
+          <span class="d-header-username">{{.User.EffectiveDisplayName}}</span>
+        </a>
+        <a href="/logout" class="d-btn d-btn-flat" title="Sign Out">Log Out</a>
+        {{else}}
+        <a href="/register?next=/forum/t/{{.Topic.ID}}" class="d-btn d-btn-primary">Sign Up</a>
+        <a href="/login?next=/forum/t/{{.Topic.ID}}" class="d-btn d-btn-default">Log In</a>
+        {{end}}
+      </div>
+    </div>
+  </header>
+
+  <div id="main-outlet-wrapper" class="d-outlet-wrapper">
+    <!-- Left Discourse Sidebar -->
+    <aside id="d-sidebar" class="sidebar-wrapper collapsed">
+      <div class="sidebar-sections">
+        <div class="sidebar-section">
+          <ul class="sidebar-section-content">
+            <li>
+              <a href="/forum" class="sidebar-section-link">
+                <span class="sidebar-section-link-prefix">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+                </span>
+                <span class="sidebar-section-link-content-text">Topics</span>
+              </a>
+            </li>
+            <li>
+              <a href="/forum?tab=categories" class="sidebar-section-link">
+                <span class="sidebar-section-link-prefix">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+                </span>
+                <span class="sidebar-section-link-content-text">Categories</span>
+              </a>
+            </li>
+            <li>
+              <a href="/u" class="sidebar-section-link">
+                <span class="sidebar-section-link-prefix">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                </span>
+                <span class="sidebar-section-link-content-text">Users</span>
+              </a>
+            </li>
+            {{if and .User .User.IsStaffOrHigher}}
+            <li>
+              <a href="/admin/users" class="sidebar-section-link">
+                <span class="sidebar-section-link-prefix">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/></svg>
+                </span>
+                <span class="sidebar-section-link-content-text">Staff Panel</span>
+              </a>
+            </li>
+            {{end}}
+          </ul>
+        </div>
+
+        <div class="sidebar-section">
+          <div class="sidebar-section-header">CATEGORIES</div>
+          <ul class="sidebar-section-content">
+            {{range .Categories}}
+            <li>
+              <a href="/forum/c/{{.Slug}}" class="sidebar-section-link {{if eq $.Category.Slug .Slug}}active{{end}}">
+                <span class="sidebar-section-link-prefix">
+                  <span class="prefix-square" style="background:{{.Color}}"></span>
+                </span>
+                <span class="sidebar-section-link-content-text">{{.Name}}</span>
+                <span class="sidebar-section-link-suffix">{{.TopicCount}}</span>
+              </a>
+            </li>
+            {{end}}
+          </ul>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Discourse Topic Outlet -->
+    <main id="main-outlet" class="d-main-outlet">
+      <!-- #topic-title -->
+      <div id="topic-title" class="d-topic-title">
+        <div class="title-wrapper">
+          <h1 class="d-topic-h1">
+            {{if .Topic.Pinned}}
+            <span class="topic-status" title="Pinned">
+              <svg class="d-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z"/></svg>
+            </span>
+            {{end}}
+            {{if .Topic.Locked}}
+            <span class="topic-status" title="Closed">
+              <svg class="d-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            </span>
+            {{end}}
+            <a href="/forum/t/{{.Topic.ID}}" class="fancy-title">{{.Topic.Title}}</a>
+          </h1>
+
+          <div class="topic-category">
+            <a class="badge-category__wrapper" href="/forum/c/{{.Category.Slug}}">
+              <span class="badge-category-bg" style="background-color: {{.Category.Color}}"></span>
+              <span class="badge-category__name">{{.Category.Name}}</span>
+            </a>
+            <div class="discourse-tags">
+              {{range .Topic.Tags}}
+              <a href="/forum?q={{.}}" class="discourse-tag box">{{.}}</a>
+              {{end}}
+            </div>
+
+            {{if .CanMod}}
+            <div class="d-topic-mod-actions">
+              {{if or (eq .User.Role "staff") (eq .User.Role "admin") (eq .User.Role "owner")}}
+              <form method="post" action="/forum/t/{{.Topic.ID}}/mod/pin" style="display:inline">
+                <button type="submit" class="d-btn d-btn-flat d-btn-xs">{{if .Topic.Pinned}}Unpin{{else}}Pin{{end}}</button>
+              </form>
+              <form method="post" action="/forum/t/{{.Topic.ID}}/mod/lock" style="display:inline">
+                <button type="submit" class="d-btn d-btn-flat d-btn-xs">{{if .Topic.Locked}}Unlock{{else}}Close Topic{{end}}</button>
+              </form>
+              {{end}}
+              <form method="post" action="/forum/t/{{.Topic.ID}}/mod/delete" style="display:inline" onsubmit="return confirm('Delete this topic?');">
+                <button type="submit" class="d-btn d-btn-flat d-btn-xs" style="color:#ff5252">Delete</button>
+              </form>
+            </div>
+            {{end}}
+          </div>
+        </div>
+      </div>
+
+      <!-- Discourse .container.posts (Left: .post-stream + Right: .timeline-container) -->
+      <div class="container posts">
+        <div class="row">
+          <!-- Left: Post Stream -->
+          <div class="topic-area" id="topic">
+            <div class="post-stream">
+              {{range $idx, $p := .Posts}}
+              <div class="topic-post clearfix regular" id="post-{{$p.PostNumber}}">
+                <article class="boxed onscreen-post">
+                  <div class="row">
+                    <!-- Left Avatar Column -->
+                    <div class="topic-avatar" data-quote="{{$p.Content}}">
+                      <div class="main-avatar">
+                        <a class="trigger-user-card" href="/u/{{$p.AuthorUsername}}">
+                          <img alt="{{$p.AuthorUsername}}" width="45" height="45" src="{{$p.AuthorAvatar}}" class="avatar">
+                        </a>
+                        {{if $p.AuthorIsFounder}}
+                        <div class="avatar-flair flair-verified" title="Verified — SIXM Founder"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M23 12l-2.44-2.78.34-3.68-3.61-.82-1.89-3.18L12 3 8.6 1.54 6.71 4.72l-3.61.81.34 3.68L1 12l2.44 2.78-.34 3.69 3.61.82 1.89 3.18L12 21l3.4 1.46 1.89-3.18 3.61-.81-.34-3.68L23 12zM10.6 15.6l-3-3 1.41-1.41L10.6 12.8l5.19-5.19L17.2 9l-6.6 6.6z"/></svg></div>
+                        {{else if or (eq $p.AuthorRole "owner") (eq $p.AuthorRole "admin") (eq $p.AuthorRole "staff")}}
+                        <div class="avatar-flair flair-staff" title="AFX Platform Staff"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-1 6h2v6h-2V7zm0 8h2v2h-2v-2z"/></svg></div>
+                        {{end}}
+                      </div>
+                    </div>
+
+                    <!-- Right Post Body Column -->
+                    <div class="topic-body clearfix">
+                      <div class="topic-meta-data">
+                        <div class="names trigger-user-card">
+                          <span class="first username {{if or (eq $p.AuthorRole "owner") (eq $p.AuthorRole "admin") (eq $p.AuthorRole "staff")}}staff{{end}}">
+                            <a href="/u/{{$p.AuthorUsername}}">{{$p.AuthorDisplay}}</a>
+                            {{if or (eq $p.AuthorRole "owner") (eq $p.AuthorRole "admin") (eq $p.AuthorRole "staff")}}
+                            <span class="svg-icon-title" title="AFX Moderator / Owner">
+                              <svg class="d-icon" viewBox="0 0 24 24" fill="currentColor" style="width:13px;height:13px;color:#2F7BFF"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/></svg>
+                            </span>
+                            {{end}}
+                          </span>
+                          <span class="second full-name">
+                            <a href="/u/{{$p.AuthorUsername}}">@{{$p.AuthorUsername}}</a>
+                          </span>
+                          <span class="user-title">{{$p.AuthorTitle}}</span>
+                          {{if $p.AuthorDiscord}}
+                          <span class="d-social-pill d-social-discord" title="Discord">Discord: {{$p.AuthorDiscord}}</span>
+                          {{end}}
+                          {{if $p.AuthorGitHub}}
+                          <a href="{{$p.AuthorGitHubURL}}" class="d-social-pill d-social-github" rel="noopener" title="GitHub">GitHub: {{$p.AuthorGitHub}}</a>
+                          {{end}}
+                        </div>
+
+                        <div class="post-infos">
+                          <div class="post-info post-date">
+                            <a class="post-date" href="#post-{{$p.PostNumber}}" title="{{$p.CreatedAtStr}}">
+                              <span class="relative-date">{{$p.RelativeStr}}</span>
+                            </a>
+                          </div>
+                          <div class="post-info">
+                            <a href="#post-{{$p.PostNumber}}" class="post-num">#{{$p.PostNumber}}</a>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div class="regular contents">
+                        <div class="cooked">
+                          {{range $p.Paragraphs}}
+                          {{if .}}<p>{{.}}</p>{{end}}
+                          {{end}}
+                          {{if $p.AuthorSignature}}
+                          <div class="d-post-signature">{{$p.AuthorSignature}}</div>
+                          {{end}}
+                        </div>
+
+                        <!-- Post Action Menu (nav.post-controls) -->
+                        <section class="post-menu-area clearfix">
+                          <nav class="post-controls collapsed">
+                            <div class="actions">
+                              <form method="post" action="/forum/t/{{$.Topic.ID}}/like/{{$p.ID}}" style="display:inline">
+                                <button type="submit" class="widget-button btn-flat toggle-like like {{if $p.Liked}}has-like{{end}}" title="Like this post">
+                                  {{if gt $p.LikesCount 0}}<span class="like-count">{{$p.LikesCount}}</span>{{end}}
+                                  <svg class="d-icon d-icon-heart" viewBox="0 0 24 24" fill="{{if $p.Liked}}#fa6c8d{{else}}none{{end}}" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+                                </button>
+                              </form>
+                              <button type="button" class="widget-button btn-flat share" onclick="navigator.clipboard&&navigator.clipboard.writeText(window.location.origin+'/forum/t/{{$.Topic.ID}}#post-{{$p.PostNumber}}')" title="Copy link to this post">
+                                <svg class="d-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                              </button>
+                              {{if gt $p.PostNumber 1}}
+                              <button type="button" class="widget-button btn-flat post-action-quote" title="Quote this post in your reply">
+                                <svg class="d-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21c3 0 7-1 7-8V5c0-1.25-.75-2-2-2H4c-1.25 0-2 .75-2 2v6c0 1.25.75 2 2 2h1c0 3-1 4-2 4z"/><path d="M15 21c3 0 7-1 7-8V5c0-1.25-.75-2-2-2h-4c-1.25 0-2 .75-2 2v6c0 1.25.75 2 2 2h1c0 3-1 4-2 4z"/></svg>
+                                <span class="d-button-label">Quote</span>
+                              </button>
+                              {{end}}
+                              <a href="#reply-control" class="widget-button btn-flat reply create" onclick="var ta=document.getElementById('reply-textarea');if(ta)ta.focus()">
+                                <svg class="d-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>
+                                <span class="d-button-label">Reply</span>
+                              </a>
+                            </div>
+                          </nav>
+                        </section>
+                      </div>
+
+                      <!-- Discourse .topic-map below Post #1 -->
+                      {{if eq $idx 0}}
+                      <div class="topic-map">
+                        <section class="map map-collapsed">
+                          <ul class="clearfix">
+                            <li class="created-at">
+                              <h4 role="presentation">created</h4>
+                              <div class="topic-map-post created-at">
+                                <span class="relative-date">{{$.CreatedAtShort}}</span>
+                              </div>
+                            </li>
+                            <li class="last-reply">
+                              <h4 role="presentation">last reply</h4>
+                              <div class="topic-map-post last-reply">
+                                <span class="relative-date">{{$.LastReplyShort}}</span>
+                              </div>
+                            </li>
+                            <li class="replies">
+                              <span class="number" data-topic-replies="{{$.Topic.ID}}">{{$.ReplyCount}}</span>
+                              <h4 role="presentation">replies</h4>
+                            </li>
+                            <li class="secondary views">
+                              <span class="number" data-topic-views="{{$.Topic.ID}}">{{$.Topic.Views}}</span>
+                              <h4 role="presentation"><span class="d-realtime-live-dot" title="Real-time views"></span>views</h4>
+                            </li>
+                            <li class="secondary users">
+                              <span class="number">{{$.ParticipantCnt}}</span>
+                              <h4 role="presentation">users</h4>
+                            </li>
+                            <li class="secondary likes">
+                              <span class="number" data-topic-likes="{{$.Topic.ID}}">{{$.TotalLikes}}</span>
+                              <h4 role="presentation">likes</h4>
+                            </li>
+                            <li class="avatars">
+                              {{range $.Participants}}
+                              <a class="poster trigger-user-card" href="/u/{{.Username}}" title="{{.DisplayName}} (@{{.Username}})">
+                                <img alt="{{.Username}}" width="32" height="32" src="{{.Avatar}}" class="avatar">
+                              </a>
+                              {{end}}
+                            </li>
+                          </ul>
+                        </section>
+                      </div>
+                      {{end}}
+                    </div>
+                  </div>
+                </article>
+              </div>
+              {{end}}
+            </div>
+
+            <!-- Discourse Topic Footer Buttons & Reply Composer (#reply-control) -->
+            <div id="post-bottom" class="topic-footer-buttons">
+              <div class="topic-footer-main-buttons">
+                <a href="#reply-control" class="d-btn d-btn-primary" onclick="var ta=document.getElementById('reply-textarea');if(ta)ta.focus()">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>
+                  <span>Reply</span>
+                </a>
+                <a href="/forum" class="d-btn d-btn-default">&larr; Back to Topics</a>
+              </div>
+            </div>
+
+            <div id="reply-control" class="d-reply-control">
+              {{if .Topic.Locked}}
+              <div class="d-empty-state">
+                <p>&#128274; This topic is closed and no longer accepting new replies.</p>
+              </div>
+              {{else if .User}}
+              <div class="d-composer-header">
+                <span>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px;vertical-align:-2px"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>
+                  Reply to <strong>{{.Topic.Title}}</strong>
+                </span>
+              </div>
+              <form method="post" action="/forum/t/{{.Topic.ID}}/reply" class="d-composer-form">
+                <textarea id="reply-textarea" name="content" class="d-input d-textarea" rows="5" placeholder="Type here. Use Markdown, BBCode, or HTML to format." required minlength="2"></textarea>
+                <div class="d-composer-actions">
+                  <button type="submit" class="d-btn d-btn-primary">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>
+                    Reply
+                  </button>
+                </div>
+              </form>
+              {{else}}
+              <div class="d-empty-state">
+                <p><a href="/login?next=/forum/t/{{.Topic.ID}}" class="d-btn d-btn-primary">Log In to Reply</a> or <a href="/register?next=/forum/t/{{.Topic.ID}}" class="d-btn d-btn-default">Sign Up</a> to join the conversation.</p>
+              </div>
+              {{end}}
+            </div>
+
+            <!-- 1:1 forum.cfx.re Suggested Topics (#suggested-topics) -->
+            {{if .SuggestedTopics}}
+            <div id="suggested-topics" class="suggested-topics">
+              <h3 class="suggested-topics-title">Suggested Topics</h3>
+              <div class="topics">
+                <table class="topic-list">
+                  <thead class="topic-list-header">
+                    <tr>
+                      <th class="default topic-list-data"><span>Topic</span></th>
+                      <th class="posters topic-list-data"><span>Posters</span></th>
+                      <th class="posts num topic-list-data"><span>Replies</span></th>
+                      <th class="views num topic-list-data"><span>Views</span></th>
+                      <th class="activity num topic-list-data"><span>Activity</span></th>
+                    </tr>
+                  </thead>
+                  <tbody class="topic-list-body">
+                    {{range .SuggestedTopics}}
+                    <tr class="topic-list-item">
+                      <td class="main-link clearfix topic-list-data">
+                        <span class="link-top-line">
+                          <a href="/forum/t/{{.ID}}" class="title">{{.Title}}</a>
+                        </span>
+                        <div class="link-bottom-line">
+                          <a class="badge-category__wrapper" href="/forum/c/{{.CategorySlug}}">
+                            <span class="badge-category-bg" style="background-color: {{.CategoryColor}}"></span>
+                            <span class="badge-category__name">{{.CategoryName}}</span>
+                          </a>
+                          <div class="discourse-tags">
+                            {{range .Tags}}
+                            <a href="/forum?q={{.}}" class="discourse-tag box">{{.}}</a>
+                            {{end}}
+                          </div>
+                        </div>
+                      </td>
+                      <td class="posters topic-list-data">
+                        {{range $i, $p := .Posters}}
+                        <a href="/u/{{$p.Username}}" title="{{$p.DisplayName}} (@{{$p.Username}})">
+                          <img alt="{{$p.Username}}" width="25" height="25" src="{{$p.Avatar}}" class="avatar {{if eq $i 0}}latest{{end}}">
+                        </a>
+                        {{end}}
+                      </td>
+                      <td class="num posts-map posts topic-list-data">
+                        <a class="badge-posts" href="/forum/t/{{.ID}}"><span class="number" data-topic-replies="{{.ID}}">{{.Replies}}</span></a>
+                      </td>
+                      <td class="num views topic-list-data"><span class="number" data-topic-views="{{.ID}}">{{.Views}}</span></td>
+                      <td class="num topic-list-data age activity">
+                        <a class="post-activity" href="/forum/t/{{.ID}}"><span class="relative-date" data-topic-activity="{{.ID}}">{{.UpdatedAtStr}}</span></a>
+                      </td>
+                    </tr>
+                    {{end}}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            {{end}}
+          </div>
+
+          <!-- Right: Discourse Topic Timeline Scrubber (.timeline-container) -->
+          <div class="timeline-container">
+            <div class="topic-timeline">
+              <div class="timeline-controls">
+                {{if .User}}
+                <form method="post" action="/forum/t/{{.Topic.ID}}/watch" class="sixm-watch-form" style="display:inline">
+                  <button type="submit" class="d-btn d-btn-default d-btn-xs sixm-watch-btn {{if .Watching}}watching{{end}}" title="{{if .Watching}}Watching this topic — click to stop{{else}}Watch this topic for notifications{{end}}" aria-pressed="{{if .Watching}}true{{else}}false{{end}}">
+                    <svg viewBox="0 0 24 24" fill="{{if .Watching}}currentColor{{else}}none{{end}}" stroke="currentColor" stroke-width="2" style="width:14px;height:14px"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                  </button>
+                </form>
+                {{end}}
+              </div>
+              <div class="timeline-scrollarea-wrapper">
+                <div class="timeline-date-wrapper">
+                  <a href="#post-1" class="start-date">{{.CreatedAtShort}}</a>
+                </div>
+                <div class="timeline-scrollarea">
+                  <div class="timeline-padding" style="height: 20px"></div>
+                  <div class="timeline-handle">
+                    <div class="timeline-replies">1 / {{len .Posts}}</div>
+                    <div class="timeline-ago">{{.LastReplyShort}}</div>
+                  </div>
+                  <div class="timeline-padding" style="height: 80px"></div>
+                </div>
+                <div class="timeline-date-wrapper">
+                  <a href="#post-bottom" class="now-date">{{.LastReplyShort}}</a>
+                </div>
+              </div>
+              <div class="timeline-footer-controls">
+                <a href="#reply-control" class="d-btn d-btn-default d-btn-xs" title="Reply to topic">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>
+                  Reply
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    function pollTopicRealtime() {
+      fetch('/api/forum/realtime', { cache: 'no-store' })
+        .then(function(r) { return r.ok ? r.json() : null; })
+        .then(function(d) {
+          if (!d || !Array.isArray(d.topics)) return;
+          for (var i = 0; i < d.topics.length; i++) {
+            var t = d.topics[i];
+            var vEls = document.querySelectorAll('[data-topic-views="' + t.id + '"]');
+            for (var j = 0; j < vEls.length; j++) vEls[j].textContent = t.views;
+            var rEls = document.querySelectorAll('[data-topic-replies="' + t.id + '"]');
+            for (var k = 0; k < rEls.length; k++) rEls[k].textContent = t.replies;
+            var lEls = document.querySelectorAll('[data-topic-likes="' + t.id + '"]');
+            for (var n = 0; n < lEls.length; n++) lEls[n].textContent = t.likes;
+            var aEls = document.querySelectorAll('[data-topic-activity="' + t.id + '"]');
+            for (var m = 0; m < aEls.length; m++) aEls[m].textContent = t.updated;
+          }
+        })
+        .catch(function() {});
+    }
+    setInterval(pollTopicRealtime, 2500);
+  </script>
+  <script src="/js/v093o/main.js"></script>
+  <script src="/js/v093o/forum-ux.js"></script>
+  <script src="/js/v093o/forum-festive.js"></script>
+</body>
+</html>

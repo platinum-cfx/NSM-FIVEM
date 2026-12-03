@@ -46,6 +46,7 @@ type User struct {
 	ProfileEffect    string `json:"profileEffect,omitempty"`    // aurora_waves, cyber_matrix, starlight_warp, thunder_storm, solar_embers, holo_prism, none
 	PulseTier        string `json:"pulseTier,omitempty"`        // core, pro, sovereign, eternal
 	PulseSince       int64  `json:"pulseSince,omitempty"`
+	StripeCustomerID string `json:"stripeCustomerId,omitempty"` // Stripe customer id, set on first paid Pulse purchase
 	IsPartner        bool   `json:"isPartner,omitempty"`
 	SquadHouse       string `json:"squadHouse,omitempty"` // bravery, brilliance, balance, all
 	Location         string `json:"location,omitempty"`
@@ -58,14 +59,17 @@ type User struct {
 	Twitter          string `json:"twitter,omitempty"`
 	FavoriteServer   string `json:"favoriteServer,omitempty"`
 	Email            string   `json:"email"`
+	GoogleID         string `json:"googleId,omitempty"`
 	Pass             string   `json:"pass"`
 	Role             string   `json:"role"`
 	CreatedAt        int64    `json:"createdAt"`
 	UpdatedAt        int64    `json:"updatedAt,omitempty"`
 	LastLogin        int64    `json:"lastLogin,omitempty"`
+	LastSeen         int64    `json:"lastSeen,omitempty"`
 	ProfileViews     int      `json:"profileViews,omitempty"`
 	ProfileViewedBy  []string `json:"profileViewedBy,omitempty"`
 	TopicsViewed     []int64  `json:"topicsViewed,omitempty"`
+	WatchedTopics    []int64  `json:"watchedTopics,omitempty"`
 	PostsRead        int      `json:"postsRead,omitempty"`
 	DaysVisitedCount int      `json:"daysVisitedCount,omitempty"`
 	LastVisitDay     string   `json:"lastVisitDay,omitempty"`
@@ -74,6 +78,7 @@ type User struct {
 	FriendRequestsOut []string `json:"friendRequestsOut,omitempty"`
 	EmailVerified     bool     `json:"emailVerified,omitempty"`
 	EmailVerifyCode   string   `json:"emailVerifyCode,omitempty"`
+	UpvoteAllocation  int      `json:"upvoteAllocation,omitempty"` // 0-10 upvotes placed on the user's own server via Keymaster
 	TwoFactorEnabled  bool     `json:"twoFactorEnabled,omitempty"`
 	TwoFactorCode     string   `json:"twoFactorCode,omitempty"`
 	Banned            bool     `json:"banned,omitempty"`
@@ -186,11 +191,9 @@ func (u *User) HasPulseProOrHigher() bool {
 	return t == "pro" || t == "sovereign" || t == "eternal"
 }
 
-// UpvoteAllowance returns how many server upvotes a user's AFX Pulse tier grants:
+// UpvoteAllowance returns how many server upvotes a user can place:
 // - NSM Founder (nta~): 1,000,000 upvotes
-// - Basic Member (Free) or AFX Pulse Core: 0 upvotes
-// - AFX Pulse Pro: 1 upvote
-// - AFX Pulse Sovereign / Eternal: 4 upvotes
+// - Every AFX account: 10 free upvotes (paid packs land later)
 func (u *User) UpvoteAllowance() int {
 	if u == nil {
 		return 0
@@ -198,14 +201,7 @@ func (u *User) UpvoteAllowance() int {
 	if u.IsFounderAccount() {
 		return 1000000
 	}
-	switch u.EffectivePulseTier() {
-	case "eternal", "sovereign":
-		return 4
-	case "pro":
-		return 1
-	default:
-		return 0
-	}
+	return 10
 }
 
 func (u *User) HasPartnerBadge() bool {
@@ -575,6 +571,8 @@ type SupportTicket struct {
 	Status            string         `json:"status"` // "Open", "Answered", "Solved", "Closed"
 	CreatedAt         int64          `json:"createdAt"`
 	UpdatedAt         int64          `json:"updatedAt"`
+	ClosedAt          int64          `json:"closedAt,omitempty"`
+	ClosedBy          string         `json:"closedBy,omitempty"`
 	Messages          []SupportReply `json:"messages"`
 }
 
@@ -586,6 +584,7 @@ type Accounts struct {
 	Upvotes          map[string][]int64     `json:"upvotes"` // endpoint -> user ids
 	FeaturedServers  []string               `json:"featuredServers,omitempty"`
 	ServerKeys       []ServerKey            `json:"serverKeys,omitempty"`
+	JoinCodes        map[string]JoinTarget  `json:"joinCodes,omitempty"`
 	DirectMessages   []DirectMessage        `json:"directMessages,omitempty"`
 	Notifications    []UserNotification     `json:"notifications,omitempty"`
 	SupportTickets   []SupportTicket        `json:"supportTickets,omitempty"`
@@ -801,6 +800,65 @@ func newSession(userID int64) string {
 	return tok
 }
 
+// apiNotifications returns the current user's notifications (newest first) for
+// the header bell dropdown. Visiting the profile notifications tab marks them
+// read; this endpoint does not.
+func apiNotifications(w http.ResponseWriter, r *http.Request) {
+	u := currentUser(r)
+	if u == nil {
+		sendJSON(w, http.StatusUnauthorized, map[string]interface{}{"ok": false})
+		return
+	}
+	accMu.Lock()
+	var out []UserNotification
+	if acc != nil {
+		for _, n := range acc.Notifications {
+			if n.UserID == u.ID || strings.EqualFold(n.Username, u.Username) {
+				out = append(out, n)
+			}
+		}
+	}
+	accMu.Unlock()
+	// newest first
+	for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
+		out[i], out[j] = out[j], out[i]
+	}
+	if out == nil {
+		out = []UserNotification{}
+	}
+	sendJSON(w, http.StatusOK, map[string]interface{}{"ok": true, "notifications": out})
+}
+
+// unreadNotificationCount returns how many unread notifications the user has.
+// Used for the red dot on the logo and the badge on the bell icon.
+func unreadNotificationCount(u *User) int {
+	if u == nil {
+		return 0
+	}
+	accMu.Lock()
+	defer accMu.Unlock()
+	if acc == nil {
+		return 0
+	}
+	n := 0
+	for _, notif := range acc.Notifications {
+		if notif.Unread && (notif.UserID == u.ID || strings.EqualFold(notif.Username, u.Username)) {
+			n++
+		}
+	}
+	return n
+}
+
+// setSessionCookie issues the session cookie. Secure is set on HTTPS (via the
+// proxy-aware check) so the token never travels over plain HTTP.
+func setSessionCookie(w http.ResponseWriter, r *http.Request, tok string) {
+	http.SetCookie(w, &http.Cookie{
+		Name: "nsm_session", Value: tok, Path: "/",
+		HttpOnly: true, Secure: isHTTPSRequest(r),
+		SameSite: http.SameSiteLaxMode, MaxAge: 30 * 24 * 3600,
+	})
+}
+
 func currentUser(r *http.Request) *User {
 	tok := ""
 	if c, err := r.Cookie("nsm_session"); err == nil && c.Value != "" {
@@ -825,6 +883,17 @@ func currentUser(r *http.Request) *User {
 		delete(acc.Sessions, tok)
 		saveAccountsLocked()
 		return nil
+	}
+	// Presence heartbeat: "Seen" on a profile means the last time this account
+	// was actually active, not just the last password login. Throttled to one
+	// write a minute per user so polling endpoints stay cheap.
+	if u != nil {
+		nowMs := time.Now().UnixMilli()
+		if nowMs-u.LastSeen > 60_000 {
+			u.LastSeen = nowMs
+			u.UpdatedAt = nowMs
+			saveAccountsLocked()
+		}
 	}
 	return u
 }
@@ -903,14 +972,11 @@ func generateSixDigitCode() string {
 	return fmt.Sprintf("%06d", 100000+(val%900000))
 }
 
-func dispatchVerificationEmail(email, username, code string) {
-	if email == "" {
+func apiRegister(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodPost && authRateLimited(r) {
+		http.Error(w, "Too many registration attempts. Please wait a few minutes and try again.", http.StatusTooManyRequests)
 		return
 	}
-	log.Printf("[email-verify] Verification email dispatched to %s for @%s — 6-digit code: %s", email, username, code)
-}
-
-func apiRegister(w http.ResponseWriter, r *http.Request) {
 	var req struct{ Username, Password, Email, Next string }
 	isJSON := wantsJSONResponse(r)
 	if strings.Contains(strings.ToLower(r.Header.Get("Content-Type")), "json") {
@@ -922,13 +988,23 @@ func apiRegister(w http.ResponseWriter, r *http.Request) {
 		req.Next = r.FormValue("next")
 	}
 	un := strings.TrimSpace(req.Username)
+	emailAddr := strings.TrimSpace(req.Email)
 	if len(un) < 3 || len(req.Password) < 6 {
 		msg := "Username needs 3+ characters and password needs 6+ characters."
 		if isJSON {
 			sendAccountJSON(w, false, "username needs 3+ chars, password 6+ chars", nil)
 			return
 		}
-		renderPage(w, r, "register.tmpl", map[string]interface{}{"Title": "Create account", "Error": msg, "Next": req.Next, "PrefillUser": un, "PrefillEmail": req.Email})
+		renderPage(w, r, "register.tmpl", map[string]interface{}{"Title": "Create account", "Error": msg, "Next": req.Next, "PrefillUser": un, "PrefillEmail": emailAddr})
+		return
+	}
+	if !validEmailAddress(emailAddr) {
+		msg := "A valid email address is required so we can send your 6-digit verification code."
+		if isJSON {
+			sendAccountJSON(w, false, "a valid email address is required", nil)
+			return
+		}
+		renderPage(w, r, "register.tmpl", map[string]interface{}{"Title": "Create account", "Error": msg, "Next": req.Next, "PrefillUser": un, "PrefillEmail": emailAddr})
 		return
 	}
 	accMu.Lock()
@@ -950,7 +1026,7 @@ func apiRegister(w http.ResponseWriter, r *http.Request) {
 			saveAccountsLocked()
 			accMu.Unlock()
 			log.Printf("[accounts] claimed seeded account %s (role %s)", userCopy.Username, userCopy.Role)
-			http.SetCookie(w, &http.Cookie{Name: "nsm_session", Value: tok, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: 30 * 24 * 3600})
+			setSessionCookie(w, r, tok)
 			recordWebsiteLoginForClientAuth(userCopy.ID)
 			if isJSON {
 				sendAccountJSON(w, true, "", &userCopy)
@@ -974,10 +1050,6 @@ func apiRegister(w http.ResponseWriter, r *http.Request) {
 	h, _ := bcrypt.GenerateFromPassword([]byte(req.Password), 10)
 	now := time.Now().UnixMilli()
 	verifyCode := generateSixDigitCode()
-	emailAddr := strings.TrimSpace(req.Email)
-	if emailAddr == "" {
-		emailAddr = strings.ToLower(un) + "@users.nsm.local"
-	}
 	u := User{
 		ID:              acc.NextID,
 		Username:        un,
@@ -1001,23 +1073,41 @@ func apiRegister(w http.ResponseWriter, r *http.Request) {
 	saveAccountsLocked()
 	accMu.Unlock()
 
-	dispatchVerificationEmail(emailAddr, un, verifyCode)
-	log.Printf("[accounts] registered %s (id %d, verify code %s)", un, u.ID, verifyCode)
-	http.SetCookie(w, &http.Cookie{Name: "nsm_session", Value: tok, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: 30 * 24 * 3600})
+	mailSent := dispatchVerificationEmail(emailAddr, un, verifyCode)
+	verifyMsg := "Your 6-digit verification code was emailed to " + emailAddr + "."
+	if !mailSent {
+		verifyMsg = "Your 6-digit verification code could not be emailed (mail delivery is not configured on this server) — it is also in your in-app notifications."
+	}
+	log.Printf("[accounts] registered %s (id %d, mail sent: %v)", un, u.ID, mailSent)
+	setSessionCookie(w, r, tok)
 	recordWebsiteLoginForClientAuth(u.ID)
 
 	if isJSON {
-		sendAccountJSON(w, true, "", &u)
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"ok":                 true,
+			"verificationRequired": !u.EmailVerified,
+			"message":            verifyMsg,
+			"user":               userPublicMap(&u),
+		})
 		return
 	}
-	if !u.EmailVerified && strings.TrimSpace(req.Next) == "" {
-		http.Redirect(w, r, "/verify-email?next="+url.QueryEscape("/u/"+url.PathEscape(u.Username)), http.StatusSeeOther)
+	if !u.EmailVerified {
+		next := strings.TrimSpace(req.Next)
+		if next == "" {
+			next = "/u/" + url.PathEscape(u.Username)
+		}
+		http.Redirect(w, r, "/verify-email?next="+url.QueryEscape(next)+"&msg="+url.QueryEscape(verifyMsg), http.StatusSeeOther)
 		return
 	}
 	http.Redirect(w, r, safeRedirectTarget(req.Next), http.StatusSeeOther)
 }
 
 func apiLogin(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodPost && authRateLimited(r) {
+		http.Error(w, "Too many login attempts. Please wait a few minutes and try again.", http.StatusTooManyRequests)
+		return
+	}
 	var req struct{ Username, Password, TotpCode, Next string }
 	isJSON := wantsJSONResponse(r)
 	if strings.Contains(strings.ToLower(r.Header.Get("Content-Type")), "json") {
@@ -1109,7 +1199,7 @@ func apiLogin(w http.ResponseWriter, r *http.Request) {
 	accMu.Unlock()
 
 	log.Printf("[accounts] login %s (role %s)", userCopy.Username, userCopy.Role)
-	http.SetCookie(w, &http.Cookie{Name: "nsm_session", Value: tok, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: 30 * 24 * 3600})
+	setSessionCookie(w, r, tok)
 	recordWebsiteLoginForClientAuth(userCopy.ID)
 
 	if isJSON {
@@ -1200,7 +1290,7 @@ func accountClaimOwner(w http.ResponseWriter, r *http.Request) {
 	accMu.Unlock()
 
 	log.Printf("[accounts] completed one-time owner password setup for %s (id %d)", userCopy.Username, userCopy.ID)
-	http.SetCookie(w, &http.Cookie{Name: "nsm_session", Value: tok, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: 30 * 24 * 3600})
+	setSessionCookie(w, r, tok)
 	recordWebsiteLoginForClientAuth(userCopy.ID)
 
 	if wantsJSONResponse(r) {
@@ -1237,6 +1327,7 @@ func verifyEmailPage(w http.ResponseWriter, r *http.Request) {
 		"Msg":        msg,
 		"Error":      errMsg,
 		"IsLoopback": isLoopbackClient(r),
+		"MailReady":  smtpConfigured(),
 	})
 }
 
@@ -1316,6 +1407,11 @@ func accountResendVerifyEmail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if newEmail != "" && !strings.EqualFold(newEmail, target.Email) {
+		if !validEmailAddress(newEmail) {
+			accMu.Unlock()
+			http.Redirect(w, r, "/verify-email?error="+url.QueryEscape("Please provide a valid email address.")+"&next="+url.QueryEscape(next), http.StatusSeeOther)
+			return
+		}
 		target.Email = newEmail
 		target.EmailVerified = false
 	}
@@ -1330,8 +1426,12 @@ func accountResendVerifyEmail(w http.ResponseWriter, r *http.Request) {
 	saveAccountsLocked()
 	accMu.Unlock()
 
-	dispatchVerificationEmail(emailAddr, un, code)
-	http.Redirect(w, r, "/verify-email?msg="+url.QueryEscape("A fresh 6-digit verification code has been sent to "+emailAddr+".")+"&next="+url.QueryEscape(next), http.StatusSeeOther)
+	mailSent := dispatchVerificationEmail(emailAddr, un, code)
+	resendMsg := "A fresh 6-digit verification code has been emailed to " + emailAddr + "."
+	if !mailSent {
+		resendMsg = "Your new 6-digit verification code could not be emailed (mail delivery is not configured on this server) — it is also in your in-app notifications."
+	}
+	http.Redirect(w, r, "/verify-email?msg="+url.QueryEscape(resendMsg)+"&next="+url.QueryEscape(next), http.StatusSeeOther)
 }
 
 func accountConfigure2FA(w http.ResponseWriter, r *http.Request) {
@@ -1651,7 +1751,7 @@ func accountUpdateProfile(w http.ResponseWriter, r *http.Request) {
 		target.IsPartner = true
 	}
 	target.Location = location
-	target.Website = website
+	target.Website = safeWebsiteURL(website)
 	target.DiscordTag = discordTag
 	if github != "" || r.Form.Has("github") {
 		target.GitHub = github
@@ -1982,6 +2082,7 @@ func generateInitialsPNG(initial byte, bgHex string, size int) []byte {
 }
 
 func serveUserAvatar(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
 	username := r.PathValue("username")
 	sizeStr := strings.TrimSuffix(r.PathValue("size"), ".png")
 	size, _ := strconv.Atoi(sizeStr)
@@ -2484,6 +2585,8 @@ func buildDiscourseProfileData(targetCopy *User, cur *User, tab, msg, errMsg str
 	if len(chatWithOpt) > 0 {
 		chatWithParam = strings.TrimPrefix(strings.TrimSpace(chatWithOpt[0]), "@")
 	}
+	// PRIVACY: the inbox and notification feed only ever belong to the VIEWER.
+	isOwnProfile := cur != nil && cur.ID == targetCopy.ID
 
 	var upvoteCnt, serverKeyCount int
 	var allUsersSnapshot []User
@@ -2594,14 +2697,22 @@ func buildDiscourseProfileData(targetCopy *User, cur *User, tab, msg, errMsg str
 	if lastPostSec > 0 {
 		lastPostStr = formatRelativeTime(lastPostSec)
 	}
-	lastSeenSec := targetCopy.LastLogin
+	lastSeenMs := targetCopy.LastSeen
+	if lastSeenMs <= 0 {
+		lastSeenMs = targetCopy.LastLogin
+	}
+	lastSeenSec := lastSeenMs
 	if lastSeenSec > 1_000_000_000_000 {
 		lastSeenSec = lastSeenSec / 1000
 	}
-	lastSeenStr := "just now"
+	lastSeenStr := "not yet"
 	if lastSeenSec > 0 {
 		lastSeenStr = formatRelativeTime(lastSeenSec)
 	}
+	if lastSeenMs > 0 && time.Now().UnixMilli()-lastSeenMs < 60_000 {
+		lastSeenStr = "now"
+	}
+	isOnline := lastSeenMs > 0 && time.Now().UnixMilli()-lastSeenMs < 5*60*1000
 
 	trustLevel := "member"
 	switch targetCopy.Role {
@@ -2657,11 +2768,12 @@ func buildDiscourseProfileData(targetCopy *User, cur *User, tab, msg, errMsg str
 	likedPosts := likedPostsForProfile(targetCopy.Username)
 	readTopics := recentForumTopics(10)
 
-	// Build real notifications for targetCopy (starting with stored UserNotifications, such as Direct Messages & Forum Replies)
+	// Build real notifications for the profile OWNER only (stored UserNotifications
+	// such as Direct Messages & Forum Replies are private — visitors never see them).
 	var notifications []map[string]interface{}
 	unreadNotifCount := 0
 	for _, un := range notifSnapshot {
-		if un.UserID == targetCopy.ID || strings.EqualFold(un.Username, targetCopy.Username) {
+		if isOwnProfile && (un.UserID == targetCopy.ID || strings.EqualFold(un.Username, targetCopy.Username)) {
 			if un.Unread {
 				unreadNotifCount++
 			}
@@ -2680,6 +2792,9 @@ func buildDiscourseProfileData(targetCopy *User, cur *User, tab, msg, errMsg str
 		}
 	}
 	for _, lp := range likedPosts {
+		if !isOwnProfile {
+			break
+		}
 		if len(notifications) >= 12 {
 			break
 		}
@@ -2698,6 +2813,9 @@ func buildDiscourseProfileData(targetCopy *User, cur *User, tab, msg, errMsg str
 		})
 	}
 	for _, b := range unlockedBadges {
+		if !isOwnProfile {
+			break
+		}
 		if len(notifications) >= 16 {
 			break
 		}
@@ -2717,9 +2835,13 @@ func buildDiscourseProfileData(targetCopy *User, cur *User, tab, msg, errMsg str
 	}
 
 	// Build 1-on-1 Direct Message Conversations & Active Chat Thread (never linking to /forum!)
-	chatOwner := targetCopy
-	if cur != nil && tab == "messages" && !strings.EqualFold(cur.Username, targetCopy.Username) {
-		chatOwner = cur
+	// A guest, or a member visiting someone else's profile, must never see the
+	// profile owner's private messages or notifications (see isOwnProfile above).
+	chatOwner := cur
+	if chatOwner == nil {
+		chatOwner = &User{} // blank viewer: matches no conversations, exposes nothing
+	}
+	if cur != nil && tab == "messages" && !isOwnProfile {
 		if chatWithParam == "" {
 			chatWithParam = targetCopy.Username
 		}
@@ -2909,11 +3031,14 @@ func buildDiscourseProfileData(targetCopy *User, cur *User, tab, msg, errMsg str
 		"Title":                  targetCopy.EffectiveDisplayName() + " (@" + targetCopy.Username + ") - AFX Forum",
 		"Page":                   "/forum",
 		"User":                   cur,
+		"IsOwnProfile":           isOwnProfile,
 		"Profile":                targetCopy,
 		"ProfileUser":            targetCopy,
 		"JoinedStr":              joinedStr,
 		"LastPostStr":            lastPostStr,
 		"LastSeenStr":            lastSeenStr,
+		"LastSeenUnix":           lastSeenMs,
+		"IsOnline":               isOnline,
 		"ProfileViews":           realProfileViews,
 		"TrustLevelName":         trustLevel,
 		"DaysVisited":            realDaysVisited,
@@ -3159,11 +3284,31 @@ func adminUsersPage(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
+	// ITEM 2 — Server Hosting Support: live view of the existing hosting
+	// ticket system (same store the hosting panel chats against).
+	hostTickets := []map[string]interface{}{}
+	if ss := support(); ss != nil {
+		ss.mu.Lock()
+		for i := len(ss.Tickets) - 1; i >= 0; i-- {
+			t := ss.Tickets[i]
+			msgs := []map[string]interface{}{}
+			for _, m := range t.Messages {
+				msgs = append(msgs, map[string]interface{}{"From": m.From, "By": m.By, "Text": m.Text, "At": m.At})
+			}
+			hostTickets = append(hostTickets, map[string]interface{}{
+				"ID": t.ID, "OwnerName": t.OwnerName, "Subject": t.Subject,
+				"Status": t.Status, "Updated": t.Updated, "Messages": msgs,
+			})
+		}
+		ss.mu.Unlock()
+	}
+
 	renderPage(w, r, "admin_users.tmpl", map[string]interface{}{
 		"Title":       "Staff Control Panel — AFX Administration",
 		"User":        u,
 		"Users":       users,
 		"Tickets":     ticketViews,
+		"HostTickets": hostTickets,
 		"TotalUsers":  len(users),
 		"BannedCount": bannedCnt,
 		"StaffCount":  staffCnt,
@@ -3171,6 +3316,7 @@ func adminUsersPage(w http.ResponseWriter, r *http.Request) {
 		"OpenTickets": openTickets,
 		"Msg":         r.URL.Query().Get("msg"),
 		"Error":       r.URL.Query().Get("error"),
+		"MailConfigured": smtpConfigured(),
 		"Page":        "/admin/users",
 	})
 }
@@ -3285,12 +3431,34 @@ func buildSupportTicketView(tk *SupportTicket) map[string]interface{} {
 		"Status":            tk.Status,
 		"CreatedStr":        time.Unix(tk.CreatedAt, 0).Format("Jan 02, 2006 15:04"),
 		"UpdatedStr":        formatRelativeTime(tk.UpdatedAt),
-		"Messages":          msgs,
+		"ClosedAt":          tk.ClosedAt,
+		"ClosedBy":          tk.ClosedBy,
+		"ClosedStr": func() string {
+			if tk.ClosedAt > 0 {
+				return time.Unix(tk.ClosedAt, 0).Format("Jan 02, 2006 15:04")
+			}
+			return ""
+		}(),
+		"Excerpt": func() string {
+			if len(tk.Messages) == 0 {
+				return ""
+			}
+			ex := strings.TrimSpace(tk.Messages[0].Body)
+			if len(ex) > 180 {
+				ex = ex[:180] + "..."
+			}
+			return ex
+		}(),
+		"Messages": msgs,
 	}
 }
 
 func supportCreateRequest(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
+	if u == nil {
+		http.Redirect(w, r, "/login?next="+url.QueryEscape("/support#submit-ticket"), http.StatusSeeOther)
+		return
+	}
 	_ = r.ParseForm()
 	email := strings.TrimSpace(r.FormValue("email"))
 	subject := strings.TrimSpace(r.FormValue("subject"))
@@ -3526,12 +3694,20 @@ func supportStatusRequest(w http.ResponseWriter, r *http.Request) {
 		if acc.SupportTickets[i].ID == id {
 			acc.SupportTickets[i].Status = status
 			acc.SupportTickets[i].UpdatedAt = time.Now().Unix()
+			if status == "Closed" {
+				acc.SupportTickets[i].ClosedAt = time.Now().Unix()
+				acc.SupportTickets[i].ClosedBy = u.Username
+			}
 			break
 		}
 	}
 	saveAccountsLocked()
 	accMu.Unlock()
 
+	if status == "Closed" {
+		http.Redirect(w, r, "/support?msg="+url.QueryEscape("Ticket #"+strconv.FormatInt(id, 10)+" was closed and moved to the closed ticket log."), http.StatusSeeOther)
+		return
+	}
 	http.Redirect(w, r, fmt.Sprintf("/support/requests/%d?msg=%s", id, url.QueryEscape("Ticket status updated to "+status+".")), http.StatusSeeOther)
 }
 
@@ -3648,6 +3824,38 @@ func adminTogglePartner(w http.ResponseWriter, r *http.Request) {
 }
 
 // ---- upvotes (Founder nta~ = 1,000,000 Upvotes, AFX Pulse Sovereign / Eternal = 4 Upvotes, Pro = 1 Upvote, Core / Basic = 0) ----
+
+// allocationBoost returns the upvotes (0-10) that the owner of the server
+// listed at endPoint has placed on their own server with the Keymaster slider.
+// Bound keys match their endpoint; unbound keys match wherever they last ran.
+func allocationBoost(ep string) int {
+	accMu.Lock()
+	defer accMu.Unlock()
+	if acc == nil || ep == "" {
+		return 0
+	}
+	now := keyClock().Unix()
+	boost := 0
+	for _, k := range acc.ServerKeys {
+		if k.Revoked || now >= k.ExpiresAt {
+			continue
+		}
+		matches := strings.EqualFold(k.BoundEndpoint, ep) || (k.BoundEndpoint == "" && strings.EqualFold(k.LastEndpoint, ep))
+		if !matches {
+			continue
+		}
+		if u := userByID(k.UserID); u != nil {
+			n := u.UpvoteAllocation
+			if n > 10 {
+				n = 10
+			}
+			if n > boost {
+				boost = n
+			}
+		}
+	}
+	return boost
+}
 
 func upvoteCountLocked(ep string) int {
 	if acc == nil {

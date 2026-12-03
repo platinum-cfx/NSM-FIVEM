@@ -325,14 +325,16 @@
     if (descEl) descEl.textContent = desc;
     if (initEl) initEl.textContent = cleanName.charAt(0).toUpperCase() || 'S';
     if (playersEl) playersEl.textContent = clients + ' / ' + maxClients;
-    if (epEl) epEl.textContent = ep;
+    var jc = row.getAttribute('data-join-code') || '';
+    var joinRef = jc || ep;
+    if (epEl) epEl.textContent = joinRef;
     if (resEl) resEl.textContent = resCount + ' loaded';
     if (locEl) locEl.textContent = locale + (onesync ? ' • OneSync' : '');
-    if (f8El) f8El.textContent = 'connect ' + ep;
-    if (joinEl) joinEl.textContent = 'https://nsmultiplayer.com/join/' + ep;
+    if (f8El) f8El.textContent = 'connect ' + joinRef;
+    if (joinEl) joinEl.textContent = 'https://nsmultiplayer.com/join/' + joinRef;
     if (upvEl) upvEl.textContent = upvotes;
     if (featLblEl) featLblEl.innerHTML = '&#9733; ' + (isFeat ? 'Featured' : 'Feature');
-    if (fullLink) fullLink.setAttribute('href', '/servers/' + encodeURIComponent(ep));
+    if (fullLink) fullLink.setAttribute('href', '/join/' + encodeURIComponent(joinRef));
 
     if (tagsEl) {
       var tags = tagsRaw ? tagsRaw.split(',') : [];
@@ -826,6 +828,12 @@
 
   // ---- Flicker-Free Instant SPA Navigation (No Full Page Reload on Click/Submit) ----
   var spaInFlight = false;
+  try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) {}
+  // Page scripts register teardown callbacks here; swapNow() runs them so an
+  // in-app navigation never leaves stale rAF loops or window listeners behind.
+  window.nsmOnSwap = function (cleanup) {
+    if (typeof cleanup === 'function') (window.__nsmCleanups = window.__nsmCleanups || []).push(cleanup);
+  };
 
   function applySPADocument(htmlText, finalUrl, pushState) {
     var parser = new DOMParser();
@@ -834,15 +842,72 @@
       window.location.href = finalUrl;
       return;
     }
-    if (doc.title) {
-      document.title = doc.title;
+    // Style-correctness WITHOUT a reload: the swap below replaces only <body>,
+    // so the incoming page's stylesheets are synced into <head> (and the ones it
+    // no longer uses are dropped) before the body is exchanged. Cross-section
+    // clicks (home <-> forum <-> profile) used to fall back to a full page load
+    // here, which is what made the whole site feel like it "jumped".
+    function absHref(el) {
+      try { return new URL(el.getAttribute('href'), window.location.href).href; } catch (e) { return ''; }
     }
-    document.body.className = doc.body.className || '';
-    var bodyStyle = doc.body.getAttribute('style');
-    if (bodyStyle) {
-      document.body.setAttribute('style', bodyStyle);
-    } else {
-      document.body.removeAttribute('style');
+    function isFontCss(href) {
+      return href.indexOf('fonts.googleapis.com') !== -1 || href.indexOf('fonts.gstatic.com') !== -1;
+    }
+    var wantedLinks = [], wantedSet = {};
+    var incoming = doc.head ? doc.head.querySelectorAll('link[rel="stylesheet"]') : [];
+    for (var wl = 0; wl < incoming.length; wl++) {
+      var wh = absHref(incoming[wl]);
+      if (wh && !wantedSet[wh]) { wantedSet[wh] = true; wantedLinks.push(wh); }
+    }
+    var haveSet = {}, staleLinks = [];
+    var liveLinks = document.head.querySelectorAll('link[rel="stylesheet"]');
+    for (var cl = 0; cl < liveLinks.length; cl++) {
+      var ch = absHref(liveLinks[cl]);
+      if (!ch) continue;
+      haveSet[ch] = true;
+      if (!wantedSet[ch] && !isFontCss(ch)) staleLinks.push(liveLinks[cl]);
+    }
+    var missingLinks = [];
+    for (var mi = 0; mi < wantedLinks.length; mi++) {
+      if (!haveSet[wantedLinks[mi]]) missingLinks.push(wantedLinks[mi]);
+    }
+    function preloadStyles() {
+      if (!missingLinks.length) return Promise.resolve();
+      return Promise.all(missingLinks.map(function (href) {
+        return new Promise(function (resolve) {
+          var lnk = document.createElement('link');
+          lnk.rel = 'stylesheet';
+          lnk.href = href;
+          lnk.setAttribute('data-nsm-spa', '1');
+          lnk.onload = lnk.onerror = function () { resolve(); };
+          document.head.appendChild(lnk);
+          setTimeout(resolve, 500);
+        });
+      }));
+    }
+    function syncInlineStyles() {
+      var olds = document.head.querySelectorAll('style[data-nsm-inline]');
+      for (var o = 0; o < olds.length; o++) olds[o].parentNode.removeChild(olds[o]);
+      var news = doc.head ? doc.head.querySelectorAll('style') : [];
+      for (var n = 0; n < news.length; n++) {
+        var st = document.createElement('style');
+        st.setAttribute('data-nsm-inline', '1');
+        st.textContent = news[n].textContent;
+        document.head.appendChild(st);
+      }
+    }
+    function dropStaleStyles() {
+      for (var s = 0; s < staleLinks.length; s++) {
+        if (staleLinks[s].parentNode) staleLinks[s].parentNode.removeChild(staleLinks[s]);
+      }
+    }
+    // stop timers bound to the old page before the DOM goes away
+    if (window.__nsmTimers && window.__nsmTimers.length) {
+      for (var ti = 0; ti < window.__nsmTimers.length; ti++) clearInterval(window.__nsmTimers[ti]);
+      window.__nsmTimers = [];
+    }
+    if (doc.title) {
+      nsmSetTitle(doc.title);
     }
 
     var prevScrollY = window.scrollY;
@@ -853,57 +918,175 @@
       samePath = (uOld.pathname === uNew.pathname);
     } catch (e) {}
 
-    document.body.innerHTML = doc.body.innerHTML;
+    var bodyClass = doc.body.className || '';
+    var bodyStyle = doc.body.getAttribute('style');
+    var bodyHTML = doc.body.innerHTML;
 
-    // Execute inline page scripts (except main.js which is already active)
-    var scripts = document.body.querySelectorAll('script');
-    for (var i = 0; i < scripts.length; i++) {
-      var oldScript = scripts[i];
-      var src = oldScript.getAttribute('src') || '';
-      if (src.indexOf('/js/main.js') !== -1) continue;
-      var newScript = document.createElement('script');
-      for (var a = 0; a < oldScript.attributes.length; a++) {
-        var attr = oldScript.attributes[a];
-        newScript.setAttribute(attr.name, attr.value);
+    function swapNow() {
+      // let page scripts (snow, forum-ux tickers, …) shut down cleanly first
+      if (window.__nsmCleanups && window.__nsmCleanups.length) {
+        var cleans = window.__nsmCleanups;
+        window.__nsmCleanups = [];
+        for (var ci = 0; ci < cleans.length; ci++) {
+          try { cleans[ci](); } catch (e) {}
+        }
       }
-      newScript.textContent = oldScript.textContent;
-      oldScript.parentNode.replaceChild(newScript, oldScript);
+      document.body.className = bodyClass;
+      if (bodyStyle) {
+        document.body.setAttribute('style', bodyStyle);
+      } else {
+        document.body.removeAttribute('style');
+      }
+      document.body.innerHTML = bodyHTML;
+
+      // stylesheets already in <head> must not be re-added — a duplicate
+      // <link> re-triggers a load and flashes the page unstyled
+      var links = document.body.querySelectorAll('link[rel="stylesheet"]');
+      for (var li = 0; li < links.length; li++) {
+        var lhref = (links[li].getAttribute('href') || '').replace(/"/g, '');
+        if (lhref && document.head.querySelector('link[rel="stylesheet"][href="' + lhref + '"]')) {
+          links[li].parentNode.removeChild(links[li]);
+        }
+      }
+
+      // execute inline page scripts (main.js stays alive from the first load)
+      var scripts = document.body.querySelectorAll('script');
+      for (var i = 0; i < scripts.length; i++) {
+        var oldScript = scripts[i];
+        var src = oldScript.getAttribute('src') || '';
+        if (src.indexOf('/js/main.js') !== -1) continue;
+        var newScript = document.createElement('script');
+        for (var a2 = 0; a2 < oldScript.attributes.length; a2++) {
+          var attr = oldScript.attributes[a2];
+          newScript.setAttribute(attr.name, attr.value);
+        }
+        newScript.textContent = oldScript.textContent;
+        oldScript.parentNode.replaceChild(newScript, oldScript);
+      }
     }
 
-    if (pushState) {
+    function finishSwap() {
+      if (pushState) {
+        try {
+          window.history.pushState({ nsmSpa: true }, document.title, finalUrl);
+        } catch (e) {}
+      }
+      if (samePath) {
+        // clamp: the new page may be shorter, and an unclamped restore makes the
+        // viewport visibly snap to the bottom while the tab content changes
+        var maxY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+        window.scrollTo(0, Math.min(prevScrollY, maxY));
+      } else {
+        window.scrollTo(0, 0);
+      }
+      state.selectedEp = '';
+      initNSMPage();
+      try { window.dispatchEvent(new CustomEvent('nsm:page-swapped', { detail: { url: finalUrl } })); } catch (e) {}
+    }
+
+    function prepareAndSwap() {
+      return preloadStyles().then(function () {
+        syncInlineStyles();
+        dropStaleStyles();
+        swapNow();
+        finishSwap();
+      });
+    }
+
+    var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var started = false;
+    if (document.startViewTransition && !reduceMotion) {
       try {
-        window.history.pushState({ nsmSpa: true }, document.title, finalUrl);
-      } catch (e) {}
+        document.startViewTransition(function () { return prepareAndSwap(); });
+        started = true;
+      } catch (e) { started = false; }
     }
-
-    if (samePath) {
-      window.scrollTo(0, prevScrollY);
-    } else {
-      window.scrollTo(0, 0);
+    if (!started) {
+      prepareAndSwap().then(function () {
+        if (!reduceMotion) {
+          document.body.classList.remove('nsm-swap-fade');
+          void document.body.offsetWidth;
+          document.body.classList.add('nsm-swap-fade');
+        }
+      });
     }
-
-    state.selectedEp = '';
-    initNSMPage();
   }
 
-  function nsmNavigate(url, pushState) {
-    if (spaInFlight) return;
-    spaInFlight = true;
-    fetch(url, {
+  // Only these links are handled in-app; everything else (downloads, files,
+  // the JSON API, logout) must hit the server as a normal navigation.
+  function spaEligible(u) {
+    return u.origin === window.location.origin &&
+      u.pathname !== '/logout' &&
+      u.pathname !== '/download' &&
+      u.pathname !== '/NSM.exe' &&
+      u.pathname !== '/download-server' &&
+      u.pathname !== '/NSM-Server.zip' &&
+      u.pathname.indexOf('/api/') !== 0;
+  }
+
+  // ---- Hover prefetch: start fetching a page the moment its link is hovered,
+  // so the click itself renders instantly. Entries are single-use + short-lived.
+  var prefetchCache = {};
+  function nsmPrefetch(url) {
+    if (!url || prefetchCache[url]) return;
+    // Topic and profile GETs record real views on the server — never prefetch
+    // them, or hovering a link would silently inflate the counters.
+    try {
+      var pu = new URL(url, window.location.href);
+      if (/^\/forum\/t\//.test(pu.pathname) || /^\/u\//.test(pu.pathname)) return;
+    } catch (e) { return; }
+    var entry = { t: Date.now(), p: null };
+    entry.p = fetch(url, {
       method: 'GET',
       credentials: 'same-origin',
       headers: { 'X-NSM-SPA': '1' }
     })
       .then(function (res) {
         var ct = (res.headers.get('content-type') || '').toLowerCase();
-        if (ct.indexOf('text/html') === -1) {
-          window.location.href = res.url || url;
-          return null;
-        }
-        return res.text().then(function (txt) {
-          return { text: txt, url: res.url || url };
-        });
+        if (ct.indexOf('text/html') === -1) return null;
+        return res.text();
       })
+      .catch(function () { return null; });
+    prefetchCache[url] = entry;
+    setTimeout(function () { if (prefetchCache[url] === entry) delete prefetchCache[url]; }, 20000);
+  }
+
+  function nsmNavigate(url, pushState) {
+    if (spaInFlight) {
+      // A previous in-app navigation never finished (server hung?) — never
+      // swallow clicks: go there the normal way instead.
+      window.location.href = url;
+      return;
+    }
+    spaInFlight = true;
+    var load;
+    var cached = prefetchCache[url];
+    delete prefetchCache[url];
+    if (cached && Date.now() - cached.t < 15000) {
+      load = cached.p.then(function (txt) {
+        return txt == null ? null : { text: txt, url: url };
+      });
+    } else {
+      var aborter = ('AbortController' in window) ? new AbortController() : null;
+      setTimeout(function () { if (aborter) aborter.abort(); }, 7000);
+      load = fetch(url, {
+        method: 'GET',
+        credentials: 'same-origin',
+        headers: { 'X-NSM-SPA': '1' },
+        signal: aborter ? aborter.signal : undefined
+      })
+        .then(function (res) {
+          var ct = (res.headers.get('content-type') || '').toLowerCase();
+          if (ct.indexOf('text/html') === -1) {
+            window.location.href = res.url || url;
+            return null;
+          }
+          return res.text().then(function (txt) {
+            return { text: txt, url: res.url || url };
+          });
+        });
+    }
+    load
       .then(function (payload) {
         spaInFlight = false;
         if (!payload) return;
@@ -930,7 +1113,7 @@
       var action = form.getAttribute('action') || window.location.href;
       var method = (form.getAttribute('method') || 'GET').toUpperCase();
       try {
-        var actionUrl = new URL(action, window.location.origin);
+        var actionUrl = new URL(action, window.location.href);
         if (actionUrl.origin !== window.location.origin) return;
         if (actionUrl.pathname === '/logout') return;
         e.preventDefault();
@@ -946,11 +1129,14 @@
         }
         var enc = (form.getAttribute('enctype') || '').toLowerCase();
         var isMultipart = enc.indexOf('multipart/form-data') !== -1 || !!form.querySelector('input[type="file"]');
+        var aborter2 = ('AbortController' in window) ? new AbortController() : null;
+        setTimeout(function () { if (aborter2) aborter2.abort(); }, 7000);
         var fetchOpts = {
           method: method,
           credentials: 'same-origin',
           headers: { 'X-NSM-SPA': '1' },
-          body: isMultipart ? fd : new URLSearchParams(fd).toString()
+          body: isMultipart ? fd : new URLSearchParams(fd).toString(),
+          signal: aborter2 ? aborter2.signal : undefined
         };
         if (!isMultipart) {
           fetchOpts.headers['Content-Type'] = 'application/x-www-form-urlencoded;charset=UTF-8';
@@ -1210,8 +1396,8 @@
           var rawHref = anchor.getAttribute('href') || '';
           if (rawHref && rawHref.charAt(0) !== '#' && rawHref.indexOf('javascript:') !== 0 && rawHref.indexOf('mailto:') !== 0 && rawHref.indexOf('fivem://') !== 0) {
             try {
-              var linkUrl = new URL(rawHref, window.location.origin);
-              if (linkUrl.origin === window.location.origin && linkUrl.pathname !== '/logout' && linkUrl.pathname !== '/download' && linkUrl.pathname !== '/NSM.exe' && linkUrl.pathname !== '/download-server' && linkUrl.pathname !== '/NSM-Server.zip' && linkUrl.pathname.indexOf('/api/') !== 0) {
+              var linkUrl = new URL(rawHref, window.location.href);
+              if (spaEligible(linkUrl)) {
                 e.preventDefault();
                 nsmNavigate(linkUrl.href, true);
                 return;
@@ -1222,14 +1408,27 @@
       }
     });
 
+    // Hover/intent prefetch for in-app links (click -> instant page)
+    document.addEventListener('mouseover', function (e) {
+      var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+      if (!a || a.hasAttribute('download') || a.hasAttribute('data-no-spa')) return;
+      try {
+        var u = new URL(a.getAttribute('href'), window.location.href);
+        if (!spaEligible(u)) return;
+        if (u.pathname === window.location.pathname && u.search === window.location.search) return;
+        nsmPrefetch(u.href);
+      } catch (err) {}
+    }, { passive: true });
+
     // Live polling every 8s to keep player/server/upvote counts fresh
     setInterval(function () {
       fetch('/api/servers/live', { headers: { 'Accept': 'application/json' } })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (data) {
           if (!data) return;
+          function nsmFmtK(n) { n = Number(n) || 0; if (n >= 1000000) return (n / 1000000).toFixed(1).replace(/\.0$/, '') + 'm'; if (n >= 1000) return (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k'; return String(n); }
           var pEls = document.querySelectorAll('[data-stat="players"]');
-          for (var i = 0; i < pEls.length; i++) pEls[i].textContent = String(data.players || 0);
+          for (var i = 0; i < pEls.length; i++) pEls[i].textContent = nsmFmtK(data.players || 0);
           var sEls = document.querySelectorAll('[data-stat="servers"]');
           for (var j = 0; j < sEls.length; j++) sEls[j].textContent = String(data.count || 0);
           if (Array.isArray(data.servers)) {
@@ -1241,6 +1440,12 @@
               var upNodes = document.querySelectorAll('[data-upvote-count="' + ep + '"]');
               for (var u = 0; u < upNodes.length; u++) {
                 upNodes[u].textContent = String(upv);
+              }
+              var slCard = document.querySelector('.sl-card[data-ep="' + ep + '"]');
+              if (slCard) {
+                slCard.setAttribute('data-clients', String(srv.Clients || srv.players || 0));
+                var clEl = slCard.querySelector('[data-sl-clients-val]');
+                if (clEl) clEl.innerHTML = String(srv.Clients || srv.players || 0) + ' <small>/ ' + (srv.MaxClients || 0) + '</small>';
               }
               var row = document.querySelector('.nsm-server-row[data-ep="' + ep + '"]');
               if (row) {
@@ -1260,4 +1465,179 @@
         .catch(function () {});
     }, 8000);
   });
+})();
+
+// ============================================================================
+// Browser-tab title with the unread-notification count (Discord-style).
+// "(3) AFX Forum", "1k …", capped at "9k+". The count is refreshed from the
+// API so the tab stays honest without a reload.
+// ============================================================================
+var __nsmBaseTitle = document.title || '';
+var __nsmNotifCount = 0;
+function nsmFormatCount(n) {
+  if (n <= 0) return '';
+  if (n < 1000) return String(n);
+  if (n >= 9000) return '9k+';
+  return Math.floor(n / 1000) + 'k';
+}
+function nsmSetTitle(base) {
+  if (base) __nsmBaseTitle = base;
+  var c = nsmFormatCount(__nsmNotifCount);
+  document.title = c ? '(' + c + ') ' + __nsmBaseTitle : __nsmBaseTitle;
+}
+function nsmRefreshNotifCount() {
+  fetch('/api/notifications', { cache: 'no-store' })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (d) {
+      if (!d || !d.notifications) return;
+      var n = 0;
+      for (var i = 0; i < d.notifications.length; i++) if (d.notifications[i].unread) n++;
+      __nsmNotifCount = n;
+      nsmSetTitle();
+      var badge = document.getElementById('nsm-bell-badge');
+      if (badge) badge.textContent = n;
+      var dot = document.querySelector('.nsm-logo-dot');
+      if (dot && n === 0) dot.remove();
+    })
+    .catch(function () {});
+}
+(function () {
+  'use strict';
+  // Seed from the server-rendered badge, then keep it live.
+  var b = document.getElementById('nsm-bell-badge');
+  if (b) __nsmNotifCount = parseInt(b.textContent, 10) || 0;
+  nsmSetTitle();
+  setInterval(nsmRefreshNotifCount, 20000);
+  window.nsmOnSwap && window.nsmOnSwap(function () {
+    var nb = document.getElementById('nsm-bell-badge');
+    __nsmNotifCount = nb ? (parseInt(nb.textContent, 10) || 0) : 0;
+    nsmSetTitle();
+  });
+})();
+
+// ============================================================================
+// Forum sidebar toggle (three-line button) — desktop collapse + mobile drawer.
+// The hidden state is persisted in localStorage so it survives navigation
+// (clicking announcements, a post, a category…) instead of popping back open.
+// ============================================================================
+function nsmToggleSidebar(btn) {
+  var sb = document.getElementById('d-sidebar');
+  if (!sb) return;
+  var mobile = window.matchMedia && window.matchMedia('(max-width: 980px)').matches;
+  if (mobile) {
+    sb.classList.remove('collapsed');
+    var open = sb.classList.toggle('mobile-open');
+    if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) sb.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    try { localStorage.setItem('nsm-sb-mobile', open ? '1' : '0'); } catch (e) {}
+  } else {
+    sb.classList.remove('mobile-open');
+    var col = sb.classList.toggle('collapsed');
+    if (btn) btn.setAttribute('aria-expanded', col ? 'false' : 'true');
+    try { localStorage.setItem('nsm-sb-collapsed', col ? '1' : '0'); } catch (e) {}
+  }
+}
+
+// Apply the saved sidebar state to whatever sidebar is in the DOM right now.
+// Called on first load AND after every SPA swap, so the state is correct the
+// instant the new page paints — no flash of the sidebar popping in and out.
+function nsmApplySidebarState() {
+  var sb = document.getElementById('d-sidebar');
+  if (!sb) return;
+  try {
+    var mobile = window.matchMedia && window.matchMedia('(max-width: 980px)').matches;
+    var btn = document.querySelector('.btn-sidebar-toggle');
+    if (mobile) {
+      if (localStorage.getItem('nsm-sb-mobile') === '1') {
+        sb.classList.add('mobile-open');
+        if (btn) btn.setAttribute('aria-expanded', 'true');
+      }
+    } else {
+      // Sidebar is hidden by default everywhere on the forum. It only opens
+      // if the user explicitly opened it before (saved as '0'). Category pages
+      // always start hidden, even if the user had it open elsewhere.
+      var onCategory = window.location.pathname.indexOf('/forum/c/') === 0;
+      var saved = localStorage.getItem('nsm-sb-collapsed');
+      if (onCategory || saved !== '0') {
+        sb.classList.add('collapsed');
+        if (btn) btn.setAttribute('aria-expanded', 'false');
+      } else {
+        sb.classList.remove('collapsed');
+        if (btn) btn.setAttribute('aria-expanded', 'true');
+      }
+    }
+  } catch (e) {}
+}
+(function () {
+  'use strict';
+  nsmApplySidebarState();
+  window.nsmOnSwap && window.nsmOnSwap(nsmApplySidebarState);
+})();
+
+// ============================================================================
+// Browser-tab title animation ("NSMultiplayer" -> "We Miss You!") — Forums and
+// Hosting sections ONLY (explicitly not the homepage, not the dashboard, not
+// any other section).
+// ============================================================================
+(function () {
+  'use strict';
+  var path = (window.location && location.pathname) || '';
+  var isForum = path === '/forum' || path.indexOf('/forum/') === 0;
+  var isHosting = path === '/hosting' ||
+    (path.indexOf('/hosting/') === 0 &&
+      path !== '/hosting/dashboard' && path !== '/hosting/manage');
+  if (!isForum && !isHosting) return; // never run outside the two sections
+
+  var TYPE_NAME = 'NSMultiplayer';
+  var TYPE_MISS = 'We Miss You!';
+  var TICK = 90;      // ms per typed character
+  var HOLD = 550;     // ms pause on the full name before it disappears
+
+  var timer = null;
+  var normalTitle = document.title;
+
+  function stopAnimation() {
+    if (timer !== null) {
+      clearInterval(timer);
+      timer = null;
+    }
+    document.title = normalTitle;
+  }
+
+  function startAnimation() {
+    if (timer !== null) return; // never run two animations at once
+    normalTitle = normalTitle || document.title;
+    var phase = 0;   // 0 typing name, 1 holding name, 2 clearing, 3 typing miss
+    var step = 0;
+    var heldTicks = Math.max(1, Math.round(HOLD / TICK));
+    timer = setInterval(function () {
+      if (phase === 0) {
+        step++;
+        document.title = TYPE_NAME.slice(0, step);
+        if (step >= TYPE_NAME.length) { phase = 1; step = 0; }
+      } else if (phase === 1) {
+        step++;
+        if (step >= heldTicks) { phase = 2; step = 0; }
+      } else if (phase === 2) {
+        document.title = '';  // make it disappear
+        phase = 3; step = 0;
+      } else {
+        step++;
+        document.title = TYPE_MISS.slice(0, step);
+        if (step >= TYPE_MISS.length) {
+          clearInterval(timer);
+          timer = null; // hold "We Miss You!" until the user returns
+        }
+      }
+    }, TICK);
+  }
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) {
+      startAnimation();
+    } else {
+      stopAnimation();
+    }
+  });
+  window.addEventListener('pagehide', stopAnimation);
 })();

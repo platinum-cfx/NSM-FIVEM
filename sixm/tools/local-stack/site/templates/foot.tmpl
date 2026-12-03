@@ -1,0 +1,61 @@
+{{define "foot"}}
+</main>
+
+<footer>
+  <div class="container">
+    <div class="spacer">
+      <div class="foot-grid">
+        <div class="foot-brand">
+          <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
+            <img src="/img/sixm-icon.png" alt="SIXM" style="width:40px;height:40px">
+            <span style="font-family:var(--font-header);font-size:1.4rem;font-weight:600">SIXM</span>
+          </div>
+          <p class="muted" style="line-height:1.6;max-width:34ch">
+            SIXM is a modification for Grand Theft Auto V enabling you to play multiplayer on customized dedicated servers, powered by <strong>AFX</strong>.
+          </p>
+          <div class="foot-pill-row">
+            <a class="zx-pill zx-pill-green" href="/download" data-no-spa="1">Download client</a>
+            <a class="zx-pill zx-pill-dark" href="/status">All systems live</a>
+          </div>
+        </div>
+        <div class="foot-col">
+          <h4>Platform</h4>
+          <ul class="links">
+            <li><a href="/servers">Server List</a></li>
+            <li><a href="/hosting">Hosting</a></li>
+            <li><a href="/keymaster">AFX Portal</a></li>
+            <li><a href="/status">Status</a></li>
+          </ul>
+        </div>
+        <div class="foot-col">
+          <h4>Community</h4>
+          <ul class="links">
+            <li><a href="/forum">AFX Forum</a></li>
+            <li><a href="/marketplace">AFX Marketplace</a></li>
+            <li><a href="/support">AFX Support</a></li>
+            <li><a href="https://discord.gg/UXj5QfCX88">Discord</a></li>
+          </ul>
+        </div>
+        <div class="foot-col">
+          <h4>Resources</h4>
+          <ul class="links">
+            <li><a href="/docs">Documentation</a></li>
+            <li><a href="/login">Login - AFX Portal</a></li>
+            <li><a href="/docs#server-setup">Setting up a server</a></li>
+            <li><a href="/docs#scripting">Scripting</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="hbar" style="border-top:1px solid var(--color-text-a10);padding-top:1rem;font-size:.82rem">
+        <span class="muted">&copy; {{.Year}} SIXM &amp; AFX Platform.</span>
+        <span class="muted"> Grand Theft Auto and Grand Theft Auto: V are registered trademarks of Take-Two Interactive Software. Trademarks belong to their respective owners.</span>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script src="/js/v093o/main.js"></script>
+<div class="site-build" title="If this tag looks old, hard-reload (Ctrl+F5) to drop cached files">SIXM &middot; build 093o</div>
+</body>
+</html>
+{{end}}

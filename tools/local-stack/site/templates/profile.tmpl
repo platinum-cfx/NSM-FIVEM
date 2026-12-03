@@ -8,7 +8,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/style.css?v=078m">
+  <link rel="stylesheet" href="/css/v093o/style.css">
+  <link rel="stylesheet" href="/css/v093o/discourse-glass.css">
+  <link rel="stylesheet" href="/css/v093o/forum-festive.css">
+  <link rel="stylesheet" href="/css/v093o/forum-ux.css">
 </head>
 <body
   class="dc-ember-body user-summary-page user-full-themed-page fx-effect-{{.Profile.EffectiveProfileEffect}}"
@@ -30,10 +33,10 @@
   <header class="d-header">
     <div class="d-header-wrap">
       <div class="d-header-left">
-        <button type="button" class="btn-sidebar-toggle" onclick="document.getElementById('d-sidebar').classList.toggle('collapsed')" title="Toggle sidebar">
+        <button type="button" class="btn-sidebar-toggle" onclick="nsmToggleSidebar(this)" title="Toggle sidebar" aria-expanded="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
         </button>
-        <a href="/forum" class="d-logo-link">
+        <a href="/" class="d-logo-link">
           <img src="/img/nsm-icon.png" alt="NSM" class="d-logo-mark">
           <span class="d-logo-text">AFX <strong>Forum</strong></span>
         </a>
@@ -57,15 +60,10 @@
         </form>
 
         {{if .User}}
-        {{if .User.IsStaffOrHigher}}
-        <a href="/admin/users" class="d-btn d-btn-default">Staff</a>
-        {{end}}
         <a href="/u/{{.User.Username}}" class="d-header-user" title="{{.User.EffectiveDisplayName}} (@{{.User.Username}})">
           <img src="{{.User.AvatarPath}}" alt="{{.User.Username}}" class="d-header-avatar">
           <span class="d-header-username" id="live-navbar-display-name">{{.User.EffectiveDisplayName}}</span>
         </a>
-        <a href="/u/{{.User.Username}}?tab=pulse" class="d-btn d-btn-flat d-btn-pulse-pill">&#9889; AFX Pulse</a>
-        <a href="/u/{{.User.Username}}?tab=preferences" class="d-btn d-btn-flat">Preferences</a>
         <a href="/logout" class="d-btn d-btn-flat">Log Out</a>
         {{else}}
         <a href="/register?next=/u/{{.Profile.Username}}" class="d-btn d-btn-primary">Sign Up</a>
@@ -173,11 +171,7 @@
             >
               <div class="user-profile-banner-shine"></div>
               <div class="user-profile-banner-fx"></div>
-              {{if .Profile.HasPulse}}
-              <div class="d-pulse-banner-tag">
-                <span>&#9889; {{.Profile.EffectivePulseTierLabel}}</span>
-              </div>
-              {{end}}
+
             </div>
 
             <div class="details">
@@ -228,9 +222,9 @@
 
                   <img alt="{{.Profile.EffectiveDisplayName}}" width="120" height="120" src="{{.Profile.AvatarPath}}" class="avatar" id="live-profile-avatar">
                   {{if .Profile.IsFounderAccount}}
-                  <div class="avatar-flair flair-founder" title="NSM Sovereign Founder">&#9813;</div>
+                  <div class="avatar-flair flair-verified" title="Verified — NSM Founder"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M23 12l-2.44-2.78.34-3.68-3.61-.82-1.89-3.18L12 3 8.6 1.54 6.71 4.72l-3.61.81.34 3.68L1 12l2.44 2.78-.34 3.69 3.61.82 1.89 3.18L12 21l3.4 1.46 1.89-3.18 3.61-.81-.34-3.68L23 12zM10.6 15.6l-3-3 1.41-1.41L10.6 12.8l5.19-5.19L17.2 9l-6.6 6.6z"/></svg></div>
                   {{else if or (eq .Profile.Role "admin") (eq .Profile.Role "staff")}}
-                  <div class="avatar-flair" title="AFX Platform Staff">&#9733;</div>
+                  <div class="avatar-flair flair-staff" title="AFX Platform Staff"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-1 6h2v6h-2V7zm0 8h2v2h-2v-2z"/></svg></div>
                   {{else if .Profile.HasPartnerBadge}}
                   <div class="avatar-flair flair-partner" title="AFX Partnered Server Owner">&#8734;</div>
                   {{end}}
@@ -242,7 +236,7 @@
                     <div class="username user-profile-names__primary">
                       <span id="live-profile-display-name">{{.Profile.EffectiveDisplayName}}</span>
                       {{if .Profile.IsFounderAccount}}
-                      <span class="d-role-tag role-founder" title="NSM Founder &amp; Sovereign Owner">&#9813; FOUNDER</span>
+                      <span class="d-role-tag role-founder" title="Verified — NSM Founder"><svg viewBox="0 0 24 24" fill="currentColor" style="width:12px;height:12px;vertical-align:-1px"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1.2 14.2-3.6-3.6 1.4-1.4 2.2 2.2 4.6-4.6 1.4 1.4-6 6z"/></svg> FOUNDER</span>
                       {{else if eq .Profile.Role "admin"}}
                       <span class="d-role-tag role-admin">ADMIN</span>
                       {{else if eq .Profile.Role "staff"}}
@@ -251,9 +245,7 @@
                       {{if .Profile.HasPartnerBadge}}
                       <span class="d-role-tag role-partner" title="Official AFX Partner">&#8734; PARTNER</span>
                       {{end}}
-                      {{if .Profile.HasPulse}}
-                      <span class="d-role-tag role-pulse" title="{{.Profile.EffectivePulseTierLabel}}">&#9889; {{.Profile.EffectivePulseTier}}</span>
-                      {{end}}
+
                     </div>
                     <div class="full-name user-profile-names__secondary" id="live-profile-handle">@{{.Profile.Username}}</div>
                     <div class="user-profile-names__title">
@@ -357,8 +349,8 @@
                     </a>
                     {{end}}
 
-                    {{if .Profile.Website}}
-                    <a href="{{.Profile.Website}}" class="d-social-pill" rel="noopener" title="Website">
+                    {{if websiteURL .Profile.Website}}
+                    <a href="{{websiteURL .Profile.Website}}" class="d-social-pill" rel="noopener" title="Website">
                       <svg class="d-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
                       <span>{{.Profile.Website}}</span>
                     </a>
@@ -458,11 +450,13 @@
                       </form>
                     </li>
                     {{end}}
+                    {{if .IsOwnProfile}}
                     <li>
                       <a href="/keymaster" class="d-btn d-btn-default">
                         <span>AFX Portal</span>
                       </a>
                     </li>
+                    {{end}}
                   </ul>
                 </section>
               </div>
@@ -480,7 +474,7 @@
                   </div>
                   <div>
                     <dt class="last-seen-at">Seen</dt>
-                    <dd class="last-seen-at">{{.LastSeenStr}}</dd>
+                    <dd class="last-seen-at"><span class="nsm-presence{{if .IsOnline}} is-online{{end}}" data-last-seen="{{.LastSeenUnix}}"><span class="nsm-presence-dot" aria-hidden="true"></span><span class="nsm-presence-text">{{.LastSeenStr}}</span></span></dd>
                   </div>
                   <div>
                     <dt class="profile-view-count">Views</dt>
@@ -493,7 +487,7 @@
                   <div>
                     <dt class="groups">Membership</dt>
                     <dd class="groups">
-                      <span><a href="/u/{{.Profile.Username}}?tab=pulse" class="group-link">{{.Profile.EffectivePulseTierLabel}}</a></span>
+
                       {{if .Profile.HasPartnerBadge}}<span> &middot; <a href="/u/{{.Profile.Username}}?tab=badges" class="group-link">afx_partner</a></span>{{end}}
                     </dd>
                   </div>
@@ -518,30 +512,36 @@
                     <span>Activity</span>
                   </a>
                 </li>
+                {{if .IsOwnProfile}}
                 <li>
                   <a href="/u/{{.Profile.Username}}?tab=notifications" class="{{if eq .Tab "notifications"}}active{{end}}">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
                     <span>Notifications ({{len .Notifications}})</span>
                   </a>
                 </li>
+                {{end}}
+                {{if .IsOwnProfile}}
                 <li>
                   <a href="/u/{{.Profile.Username}}?tab=messages" class="{{if eq .Tab "messages"}}active{{end}}">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
                     <span>Messages ({{len .Messages}})</span>
                   </a>
                 </li>
+                {{end}}
                 <li>
                   <a href="/u/{{.Profile.Username}}?tab=badges" class="{{if eq .Tab "badges"}}active{{end}}">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg>
                     <span>Badges ({{.UnlockedCount}}/{{.TotalBadgesCount}})</span>
                   </a>
                 </li>
+                {{if .IsOwnProfile}}
                 <li>
                   <a href="/u/{{.Profile.Username}}?tab=pulse" class="{{if eq .Tab "pulse"}}active{{end}}">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
                     <span>AFX Pulse</span>
                   </a>
                 </li>
+                {{end}}
                 {{if .IsOwn}}
                 <li>
                   <a href="/u/{{.Profile.Username}}?tab=preferences" class="{{if eq .Tab "preferences"}}active{{end}}">
@@ -565,6 +565,15 @@
                 <div class="d-alert d-alert-error" style="margin-bottom:16px"><strong>Notice:</strong> {{.PulseError}}</div>
                 {{end}}
 
+                {{if .StripeEnabled}}
+                <div style="margin-bottom:18px;padding:16px 20px;border-radius:12px;background:linear-gradient(135deg,rgba(16,185,129,0.18),rgba(47,123,255,0.14));border:1px solid rgba(16,185,129,0.55);color:#a7f3d0;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap">
+                  <div>
+                    <div style="font-size:15px;font-weight:800;color:#fff">&#9889; AFX Pulse Subscriptions Are Open</div>
+                    <div style="font-size:13px;color:#d1fae5;margin-top:3px">Subscribe below with a card, Apple Pay, or Google Pay via Stripe secure checkout. Cancel anytime from your Stripe receipt.</div>
+                  </div>
+                  <span style="padding:5px 12px;border-radius:999px;background:rgba(15,23,42,0.75);border:1px solid rgba(16,185,129,0.5);color:#6ee7b7;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em">Open — Live</span>
+                </div>
+                {{else}}
                 <div style="margin-bottom:18px;padding:16px 20px;border-radius:12px;background:linear-gradient(135deg,rgba(245,158,11,0.18),rgba(239,68,68,0.14));border:1px solid rgba(245,158,11,0.55);color:#fde68a;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap">
                   <div>
                     <div style="font-size:15px;font-weight:800;color:#fff">&#128274; AFX Pulse Subscriptions Are Currently Closed</div>
@@ -572,6 +581,7 @@
                   </div>
                   <span style="padding:5px 12px;border-radius:999px;background:rgba(15,23,42,0.75);border:1px solid rgba(245,158,11,0.5);color:#fbbf24;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em">Closed — Coming Soon</span>
                 </div>
+                {{end}}
 
                 <div class="d-pulse-hero">
                   <div>
@@ -605,9 +615,22 @@
                       <li>&#10008; <strong>0 Server Upvotes</strong> (Upgrade to Pro for +1 Upvote or Sovereign for +4 Upvotes)</li>
                       <li>&#10008; Basic Default Profile Theme (Upgrade to Pro to change Profile Colors)</li>
                     </ul>
-                    <button type="button" class="d-btn d-btn-default" style="width:100%;opacity:0.6;cursor:not-allowed" disabled>
-                      {{if .Profile.IsFounderAccount}}Included in Founder Eternal{{else}}&#128274; AFX Pulse Closed — Coming Soon{{end}}
-                    </button>
+                    {{if .Profile.IsFounderAccount}}
+                    <button type="button" class="d-btn d-btn-default" style="width:100%;opacity:0.6;cursor:not-allowed" disabled>Included in Founder Eternal</button>
+                    {{else if .StripeEnabled}}
+                      {{if eq .Profile.EffectivePulseTier "core"}}
+                      <button type="button" class="d-btn d-btn-default" style="width:100%;opacity:0.6;cursor:not-allowed" disabled>&#10003; Current Tier</button>
+                      {{else if .Profile.EffectivePulseTier}}
+                      <button type="button" class="d-btn d-btn-default" style="width:100%;opacity:0.6;cursor:not-allowed" disabled>Active: {{.Profile.EffectivePulseTierLabel}} — cancel to switch</button>
+                      {{else}}
+                      <form method="post" action="/billing/checkout" style="width:100%">
+                        <input type="hidden" name="item" value="pulse_core">
+                        <button type="submit" class="d-btn d-btn-primary d-btn-theme" style="width:100%">Subscribe — $4.99/mo</button>
+                      </form>
+                      {{end}}
+                    {{else}}
+                    <button type="button" class="d-btn d-btn-default" style="width:100%;opacity:0.6;cursor:not-allowed" disabled>&#128274; AFX Pulse Closed — Coming Soon</button>
+                    {{end}}
                   </div>
 
                   <!-- Tier 2: AFX Pulse Pro -->
@@ -624,9 +647,22 @@
                       <li>&#10004; All <strong>Moving Profile Effects</strong> (Aurora Waves, Cyber Grid, Starlight Warp, Volt Storm)</li>
                       <li>&#10004; All 7 <strong>Avatar Decorations</strong> (Cat Ears, Sovereign Crown, Cyber Visor, Plasma Aura)</li>
                     </ul>
-                    <button type="button" class="d-btn d-btn-default" style="width:100%;opacity:0.6;cursor:not-allowed" disabled>
-                      {{if .Profile.IsFounderAccount}}Included in Founder Eternal{{else}}&#128274; AFX Pulse Closed — Coming Soon{{end}}
-                    </button>
+                    {{if .Profile.IsFounderAccount}}
+                    <button type="button" class="d-btn d-btn-default" style="width:100%;opacity:0.6;cursor:not-allowed" disabled>Included in Founder Eternal</button>
+                    {{else if .StripeEnabled}}
+                      {{if eq .Profile.EffectivePulseTier "pro"}}
+                      <button type="button" class="d-btn d-btn-default" style="width:100%;opacity:0.6;cursor:not-allowed" disabled>&#10003; Current Tier</button>
+                      {{else if .Profile.EffectivePulseTier}}
+                      <button type="button" class="d-btn d-btn-default" style="width:100%;opacity:0.6;cursor:not-allowed" disabled>Active: {{.Profile.EffectivePulseTierLabel}} — cancel to switch</button>
+                      {{else}}
+                      <form method="post" action="/billing/checkout" style="width:100%">
+                        <input type="hidden" name="item" value="pulse_pro">
+                        <button type="submit" class="d-btn d-btn-primary d-btn-theme" style="width:100%">Subscribe — $9.99/mo</button>
+                      </form>
+                      {{end}}
+                    {{else}}
+                    <button type="button" class="d-btn d-btn-default" style="width:100%;opacity:0.6;cursor:not-allowed" disabled>&#128274; AFX Pulse Closed — Coming Soon</button>
+                    {{end}}
                   </div>
 
                   <!-- Tier 3: AFX Pulse Sovereign -->
@@ -645,6 +681,17 @@
                     </ul>
                     {{if and .User .User.IsFounderAccount}}
                     <button type="button" class="d-btn d-btn-primary d-btn-theme" style="width:100%" disabled>&#9813; Founder Eternal Active Forever</button>
+                    {{else if .StripeEnabled}}
+                      {{if eq .Profile.EffectivePulseTier "sovereign"}}
+                      <button type="button" class="d-btn d-btn-default" style="width:100%;opacity:0.6;cursor:not-allowed" disabled>&#10003; Current Tier</button>
+                      {{else if .Profile.EffectivePulseTier}}
+                      <button type="button" class="d-btn d-btn-default" style="width:100%;opacity:0.6;cursor:not-allowed" disabled>Active: {{.Profile.EffectivePulseTierLabel}} — cancel to switch</button>
+                      {{else}}
+                      <form method="post" action="/billing/checkout" style="width:100%">
+                        <input type="hidden" name="item" value="pulse_sovereign">
+                        <button type="submit" class="d-btn d-btn-primary d-btn-theme" style="width:100%">Subscribe — $19.99/mo</button>
+                      </form>
+                      {{end}}
                     {{else}}
                     <button type="button" class="d-btn d-btn-default" style="width:100%;opacity:0.6;cursor:not-allowed" disabled>
                       &#128274; AFX Pulse Closed — Coming Soon
@@ -983,7 +1030,9 @@
                         <button type="submit" class="d-btn d-btn-primary d-btn-theme" style="width:100%">Authorize Waiting NSM.exe Client</button>
                       </form>
                       <a href="/user-api-key/new" class="d-btn d-btn-default">Open Client Auth Page</a>
+                      {{if .IsOwnProfile}}
                       <a href="/keymaster" class="d-btn d-btn-default">Manage Server Keys (AFX Portal)</a>
+                      {{end}}
                     </div>
                   </div>
 
@@ -1487,7 +1536,7 @@
                       <div class="d-dm-conv-meta">
                         <div class="d-dm-conv-name">
                           <span>{{.PartnerDisplay}}</span>
-                          <span style="font-size:11px;color:#94a3b8;font-weight:400">{{.RelativeStr}}</span>
+                          <span style="font-size:11px;color:#fff;font-weight:400">{{.RelativeStr}}</span>
                         </div>
                         <div style="font-size:11.5px;color:#cbd5e1">@{{.Partner}} &middot; {{.Title}}</div>
                         <div class="d-dm-conv-preview">{{.Excerpt}}</div>
@@ -1511,7 +1560,7 @@
                       {{else}}
                       <div>
                         <strong style="color:#fff;font-size:15px">1-on-1 Chat with @{{.ChatWith}}</strong>
-                        <div style="font-size:11.5px;color:#94a3b8">Private direct message conversation</div>
+                        <div style="font-size:11.5px;color:#fff">Private direct message conversation</div>
                       </div>
                       {{end}}
                     </div>
@@ -2005,6 +2054,8 @@
       window.history.replaceState(null, '', '/u/{{.Profile.Username}}?tab={{.Tab}}');
     }
   </script>
-  <script src="/js/main.js?v=078m"></script>
+  <script src="/js/v093o/main.js"></script>
+  <script src="/js/v093o/forum-ux.js"></script>
+  <script src="/js/v093o/forum-festive.js"></script>
 </body>
 </html>
