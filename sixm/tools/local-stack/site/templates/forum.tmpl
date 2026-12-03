@@ -8,18 +8,22 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/style.css?v=078m">
+  <link rel="stylesheet" href="/css/v093o/style.css">
+  <link rel="stylesheet" href="/css/v093o/discourse-glass.css">
+  <link rel="stylesheet" href="/css/v093o/forum-festive.css">
+  <link rel="stylesheet" href="/css/v093o/forum-ux.css">
 </head>
 <body class="dc-ember-body navigation-categories">
   <!-- Discourse d-header (1:1 forum.cfx.re header) -->
   <header class="d-header">
     <div class="d-header-wrap">
       <div class="d-header-left">
-        <button type="button" class="btn-sidebar-toggle" onclick="document.getElementById('d-sidebar').classList.toggle('collapsed')" title="Toggle sidebar">
+        <button type="button" class="btn-sidebar-toggle" onclick="sixmToggleSidebar(this)" title="Toggle sidebar" aria-expanded="false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
         </button>
-        <a href="/forum" class="d-logo-link">
+        <a href="/" class="d-logo-link">
           <img src="/img/sixm-icon.png" alt="SIXM" class="d-logo-mark">
+          {{if gt .UnreadNotifCount 0}}<span class="sixm-logo-dot" title="You have unread notifications"></span>{{end}}
           <span class="d-logo-text">AFX <strong>Forum</strong></span>
           <span class="d-logo-sub">The home of SIXM</span>
         </a>
@@ -43,15 +47,21 @@
         </form>
 
         {{if .User}}
-        {{if .User.IsStaffOrHigher}}
-        <a href="/admin/users" class="d-btn d-btn-default">Staff</a>
-        {{end}}
+        <div class="sixm-bell-wrap">
+          <button type="button" class="d-header-bell" id="sixm-bell-btn" title="Notifications{{if gt .UnreadNotifCount 0}} ({{.UnreadNotifCount}} unread){{end}}" aria-haspopup="true" aria-expanded="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            {{if gt .UnreadNotifCount 0}}<span class="sixm-bell-badge" id="sixm-bell-badge">{{.UnreadNotifCount}}</span>{{end}}
+          </button>
+          <div class="sixm-bell-dropdown" id="sixm-bell-dropdown" hidden>
+            <div class="sixm-bell-head">Notifications</div>
+            <div class="sixm-bell-list" id="sixm-bell-list"><div class="sixm-bell-empty">Loading…</div></div>
+            <a class="sixm-bell-foot" href="/u/{{.User.Username}}?tab=notifications">View all notifications</a>
+          </div>
+        </div>
         <a href="/u/{{.User.Username}}" class="d-header-user" title="Profile: {{.User.EffectiveDisplayName}} (@{{.User.Username}})">
           <img src="{{.User.AvatarPath}}" alt="{{.User.Username}}" class="d-header-avatar">
           <span class="d-header-username">{{.User.EffectiveDisplayName}}</span>
         </a>
-        <a href="/u/{{.User.Username}}?tab=pulse" class="d-btn d-btn-flat d-btn-pulse-pill">&#9889; AFX Pulse</a>
-        <a href="/u/{{.User.Username}}?tab=preferences" class="d-btn d-btn-flat" title="Edit Profile">Preferences</a>
         <a href="/logout" class="d-btn d-btn-flat" title="Sign Out">Log Out</a>
         {{else}}
         <a href="/register?next=/forum" class="d-btn d-btn-primary">Sign Up</a>
@@ -64,7 +74,7 @@
   <!-- Main Discourse Outlet Wrapper (Sidebar + Main Outlet) -->
   <div id="main-outlet-wrapper" class="d-outlet-wrapper">
     <!-- Left Discourse Sidebar (1:1 forum.cfx.re sidebar) -->
-    <aside id="d-sidebar" class="sidebar-wrapper">
+    <aside id="d-sidebar" class="sidebar-wrapper collapsed">
       <div class="sidebar-sections">
         <div class="sidebar-section">
           <ul class="sidebar-section-content">
@@ -203,7 +213,7 @@
       {{if .ActiveCat}}
       <div class="category-heading" style="border-left: 6px solid {{.ActiveCat.Color}}; padding-left: 14px; margin-bottom: 18px;">
         <h1 style="font-size: 22px; font-weight: 700; color: #ffffff; margin: 0 0 4px;">{{.ActiveCat.Name}}</h1>
-        <p style="color: #9197a3; font-size: 14px; margin: 0;">{{.ActiveCat.Description}}</p>
+        <p style="color:#fff; font-size: 14px; margin: 0;">{{.ActiveCat.Description}}</p>
         {{if and (eq .ActiveCat.Slug "announcements") (not .CanPostAnnouncements)}}
         <p style="color: #fbbf24; font-size: 13px; margin: 6px 0 0;">&#128274; Only Owners, Admins, and Staff can create new topics in Announcements. Community members can reply to existing announcements.</p>
         {{end}}
@@ -316,55 +326,62 @@
         {{if and (not .ActiveCat) (not .Query)}}
         <!-- 1:1 forum.cfx.re Dual-Column Categories + Latest View (div.categories-and-latest) -->
         <div class="categories-and-latest">
-          <!-- Left Column: table.category-list -->
+          <!-- Left Column: SIXMultiplayer + AFX category sections -->
           <div class="column categories">
-            <table class="category-list">
-              <thead>
-                <tr>
-                  <th class="category"><span role="heading">Category</span></th>
-                  <th class="topics">Topics</th>
-                </tr>
-              </thead>
-              <tbody>
-                {{range .Categories}}
-                <tr data-category-id="{{.ID}}" class="has-description">
-                  <td class="category" style="border-left: 6px solid {{.Color}};">
-                    <div>
-                      <h3 id="category-title-{{.Slug}}">
-                        <a class="category-title-link" href="/forum/c/{{.Slug}}">
-                          <div class="category-text-title">
-                            <span class="category-name">
-                              <span class="badge-category">
-                                <span class="badge-category__name">{{.Name}}</span>
+            {{range $section := list "SIXMultiplayer" "AFX"}}
+            <div class="category-section">
+              <div class="category-section-heading">{{$section}}</div>
+              <table class="category-list">
+                <thead>
+                  <tr>
+                    <th class="category"><span role="heading">Category</span></th>
+                    <th class="topics">Topics</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {{range $.Categories}}
+                  {{if eq .Section $section}}
+                  <tr data-category-id="{{.ID}}" class="has-description">
+                    <td class="category" style="border-left: 6px solid {{.Color}};">
+                      <div>
+                        <h3 id="category-title-{{.Slug}}">
+                          <a class="category-title-link" href="/forum/c/{{.Slug}}">
+                            <div class="category-text-title">
+                              <span class="category-name">
+                                <span class="badge-category">
+                                  <span class="badge-category__name">{{.Name}}</span>
+                                </span>
                               </span>
-                            </span>
-                          </div>
-                        </a>
-                      </h3>
-                      <div class="category-description">
-                        <span>{{.Description}}</span>
-                      </div>
-                      {{if .Subcategories}}
-                      <div class="subcategories">
-                        {{range .Subcategories}}
-                        <span class="subcategory">
-                          <a class="badge-category__wrapper" href="/forum/c/{{.Slug}}">
-                            <span class="badge-category-bg" style="background-color: {{.Color}}"></span>
-                            <span class="badge-category__name">{{.Name}}</span>
+                            </div>
                           </a>
-                        </span>
+                        </h3>
+                        <div class="category-description">
+                          <span>{{.Description}}</span>
+                        </div>
+                        {{if .Subcategories}}
+                        <div class="subcategories">
+                          {{range .Subcategories}}
+                          <span class="subcategory">
+                            <a class="badge-category__wrapper" href="/forum/c/{{.Slug}}">
+                              <span class="badge-category-bg" style="background-color: {{.Color}}"></span>
+                              <span class="badge-category__name">{{.Name}}</span>
+                            </a>
+                          </span>
+                          {{end}}
+                        </div>
                         {{end}}
                       </div>
-                      {{end}}
-                    </div>
-                  </td>
-                  <td class="topics">
-                    <div title="{{.TopicCount}} Topics">{{.TopicCount}}</div>
-                  </td>
-                </tr>
-                {{end}}
-              </tbody>
-            </table>
+                    </td>
+                    <td class="topics">
+                      <div title="{{.TopicCount}} Topics">{{.TopicCount}}</div>
+                    </td>
+                  </tr>
+                  {{end}}
+                  {{end}}
+                </tbody>
+              </table>
+            </div>
+            {{end}}
           </div>
 
           <!-- Right Column: .latest-topic-list -->
@@ -374,8 +391,9 @@
               {{range .Topics}}
               <div class="latest-topic-list-item {{if .Pinned}}pinned{{end}}">
                 <div class="topic-poster">
-                  <a href="/u/{{.AuthorUsername}}" title="@{{.AuthorUsername}}">
+                  <a href="/u/{{.AuthorUsername}}" title="@{{.AuthorUsername}}" class="trigger-user-card">
                     <img alt="{{.AuthorUsername}}" width="45" height="45" src="{{.AuthorAvatar}}" class="avatar">
+                    {{if .AuthorIsFounder}}<span class="sixm-verified-badge" title="Verified — SIXM Founder"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M23 12l-2.44-2.78.34-3.68-3.61-.82-1.89-3.18L12 3 8.6 1.54 6.71 4.72l-3.61.81.34 3.68L1 12l2.44 2.78-.34 3.69 3.61.82 1.89 3.18L12 21l3.4 1.46 1.89-3.18 3.61-.81-.34-3.68L23 12zM10.6 15.6l-3-3 1.41-1.41L10.6 12.8l5.19-5.19L17.2 9l-6.6 6.6z"/></svg></span>{{end}}
                   </a>
                 </div>
                 <div class="main-link">
@@ -414,8 +432,10 @@
         </div>
         {{end}}
 
-        <!-- Full-Width Discourse Topic List Table (table.topic-list) -->
-        <div class="contents" style="{{if and (not .ActiveCat) (not .Query)}}margin-top: 32px;{{end}}">
+        <!-- Full-Width Discourse Topic List Table (table.topic-list) — hidden on
+             the homepage, where the categories + latest view takes its place -->
+        {{if not (and (not .ActiveCat) (not .Query))}}
+        <div class="contents">
           <table class="topic-list">
             <thead class="topic-list-header">
               <tr>
@@ -461,7 +481,7 @@
                 </td>
                 <td class="posters topic-list-data">
                   {{range $i, $p := .Posters}}
-                  <a href="/u/{{$p.Username}}" title="{{$p.DisplayName}} (@{{$p.Username}})">
+                  <a href="/u/{{$p.Username}}" title="{{$p.DisplayName}} (@{{$p.Username}})" class="trigger-user-card">
                     <img alt="{{$p.Username}}" width="25" height="25" src="{{$p.Avatar}}" class="avatar {{if eq $i 0}}latest{{end}}">
                   </a>
                   {{end}}
@@ -478,7 +498,7 @@
               </tr>
               {{else}}
               <tr>
-                <td colspan="5" style="padding: 36px; text-align: center; color: #9197a3;">
+                <td colspan="5" style="padding: 36px; text-align: center; color:#fff;">
                   No topics found matching your filter.
                 </td>
               </tr>
@@ -486,6 +506,7 @@
             </tbody>
           </table>
         </div>
+        {{end}}
       </div>
     </main>
   </div>
@@ -510,6 +531,8 @@
     }
     setInterval(pollForumRealtime, 2500);
   </script>
-  <script src="/js/main.js?v=078m"></script>
+  <script src="/js/v093o/main.js"></script>
+  <script src="/js/v093o/forum-ux.js"></script>
+  <script src="/js/v093o/forum-festive.js"></script>
 </body>
 </html>

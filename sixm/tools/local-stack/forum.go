@@ -26,6 +26,7 @@ type ForumCategory struct {
 	Name          string             `json:"name"`
 	Color         string             `json:"color"`
 	Description   string             `json:"description"`
+	Section       string             `json:"section,omitempty"`
 	TopicCount    int                `json:"topicCount"`
 	PostCount     int                `json:"postCount"`
 	Subcategories []ForumSubcategory `json:"subcategories,omitempty"`
@@ -103,7 +104,7 @@ var (
 
 var defaultCategories = []ForumCategory{
 	{
-		ID: 1, Slug: "announcements", Name: "Announcements", Color: "#e7064f",
+		ID: 1, Slug: "announcements", Section: "SIXMultiplayer", Name: "Announcements", Color: "#e7064f",
 		Description: "Official SIXM & AFX platform announcements, client updates, and release notes.",
 		Subcategories: []ForumSubcategory{
 			{Slug: "announcements", Name: "Client Updates", Color: "#e7064f"},
@@ -112,7 +113,7 @@ var defaultCategories = []ForumCategory{
 		},
 	},
 	{
-		ID: 2, Slug: "server-dev", Name: "Server Development", Color: "#2F7BFF",
+		ID: 2, Slug: "server-dev", Section: "SIXMultiplayer", Name: "Server Development", Color: "#2F7BFF",
 		Description: "Resource scripting (Lua, C#, JS), server.cfg, AFX Portal license keys, OneSync Infinity, and NUI.",
 		Subcategories: []ForumSubcategory{
 			{Slug: "server-dev", Name: "Scripting Discussion", Color: "#2F7BFF"},
@@ -121,7 +122,7 @@ var defaultCategories = []ForumCategory{
 		},
 	},
 	{
-		ID: 3, Slug: "releases", Name: "Resource Releases", Color: "#07baae",
+		ID: 3, Slug: "releases", Section: "SIXMultiplayer", Name: "Resource Releases", Color: "#07baae",
 		Description: "Share and download community resources, scripts, maps, MLOs, vehicles, and UI packs.",
 		Subcategories: []ForumSubcategory{
 			{Slug: "releases", Name: "Scripts & Gamemodes", Color: "#07baae"},
@@ -131,7 +132,7 @@ var defaultCategories = []ForumCategory{
 		},
 	},
 	{
-		ID: 4, Slug: "bazaar", Name: "Server Bazaar", Color: "#a2ba0b",
+		ID: 4, Slug: "bazaar", Section: "SIXMultiplayer", Name: "Server Bazaar", Color: "#a2ba0b",
 		Description: "Showcase your SIXM server, recruit staff and developers, and invite players to join.",
 		Subcategories: []ForumSubcategory{
 			{Slug: "bazaar", Name: "Roleplay Servers", Color: "#a2ba0b"},
@@ -140,7 +141,7 @@ var defaultCategories = []ForumCategory{
 		},
 	},
 	{
-		ID: 5, Slug: "support", Name: "Technical Support", Color: "#f59e0b",
+		ID: 5, Slug: "support", Section: "SIXMultiplayer", Name: "Technical Support", Color: "#f59e0b",
 		Description: "Client launch, in-app account linking, server connection, and troubleshooting help.",
 		Subcategories: []ForumSubcategory{
 			{Slug: "support", Name: "SIXM Client Support", Color: "#f59e0b"},
@@ -149,12 +150,68 @@ var defaultCategories = []ForumCategory{
 		},
 	},
 	{
-		ID: 6, Slug: "discussion", Name: "General Discussion", Color: "#8b5cf6",
+		ID: 6, Slug: "discussion", Section: "SIXMultiplayer", Name: "General Discussion", Color: "#8b5cf6",
 		Description: "Modding tutorials, media showcases, community guides, and general SIXM discussion.",
 		Subcategories: []ForumSubcategory{
 			{Slug: "discussion", Name: "Modding Tutorials", Color: "#8b5cf6"},
 			{Slug: "discussion", Name: "Media & Screenshots", Color: "#a55eea"},
 			{Slug: "discussion", Name: "Community Lounge", Color: "#778ca3"},
+		},
+	},
+	// --- AFX section: SIXM discussion categories (mirror forum.cfx.re layout) ---
+	{
+		ID: 7, Slug: "fivem-discussion", Section: "AFX", Name: "SIXM Discussion", Color: "#2F7BFF",
+		Description: "General discussion about the SIXM project. No help discussion here.",
+		Subcategories: []ForumSubcategory{
+			{Slug: "fivem-discussion", Name: "Platform Suggestions", Color: "#2F7BFF"},
+			{Slug: "fivem-discussion", Name: "Bug Reports", Color: "#ff4757"},
+			{Slug: "fivem-discussion", Name: "OneSync Reports", Color: "#00a8cc"},
+			{Slug: "fivem-discussion", Name: "Praise", Color: "#20bf6b"},
+		},
+	},
+	{
+		ID: 8, Slug: "fivem-support", Section: "AFX", Name: "SIXM Client Support", Color: "#f59e0b",
+		Description: "The SIXM client won't start? It crashes randomly? That's what the Client Support category is for.",
+		Subcategories: []ForumSubcategory{
+			{Slug: "fivem-support", Name: "Client Crashes", Color: "#f59e0b"},
+			{Slug: "fivem-support", Name: "Graphics & Performance", Color: "#fa8231"},
+		},
+	},
+	{
+		ID: 9, Slug: "fivem-resource-dev", Section: "AFX", Name: "SIXM Resource Development", Color: "#07baae",
+		Description: "Information and discussion about modifying and developing resources goes in Resource Development & Modding.",
+		Subcategories: []ForumSubcategory{
+			{Slug: "fivem-resource-dev", Name: "Discussion", Color: "#07baae"},
+			{Slug: "fivem-resource-dev", Name: "Modding Tutorials", Color: "#2bcbba"},
+		},
+	},
+	{
+		ID: 10, Slug: "fivem-server-dev", Section: "AFX", Name: "SIXM Server Development", Color: "#8b5cf6",
+		Description: "Server Development is the place for discussion on setting up, configuring or expanding your server.",
+		Subcategories: []ForumSubcategory{
+			{Slug: "fivem-server-dev", Name: "Server Discussion", Color: "#8b5cf6"},
+			{Slug: "fivem-server-dev", Name: "Server Tutorials", Color: "#a55eea"},
+			{Slug: "fivem-server-dev", Name: "Server Bazaar", Color: "#a2ba0b"},
+			{Slug: "fivem-server-dev", Name: "Resource Support", Color: "#f59e0b"},
+			{Slug: "fivem-server-dev", Name: "QBCore", Color: "#2F7BFF"},
+			{Slug: "fivem-server-dev", Name: "ES / ESX", Color: "#eb3b5a"},
+		},
+	},
+	{
+		ID: 11, Slug: "fivem-releases", Section: "AFX", Name: "SIXM Releases", Color: "#e7064f",
+		Description: "The place for sharing creations such as scripts, maps, vehicles and more. Please review the rules before posting.",
+		Subcategories: []ForumSubcategory{
+			{Slug: "fivem-releases", Name: "Scripts & Resources", Color: "#e7064f"},
+			{Slug: "fivem-releases", Name: "Maps & MLOs", Color: "#ff4757"},
+			{Slug: "fivem-releases", Name: "Vehicles & Weapons", Color: "#ff7f50"},
+		},
+	},
+	{
+		ID: 12, Slug: "fivem-snapmatic", Section: "AFX", Name: "SIXM Snapmatic", Color: "#00a8cc",
+		Description: "A category for the SIXM Snapmatic gallery upload.",
+		Subcategories: []ForumSubcategory{
+			{Slug: "fivem-snapmatic", Name: "Screenshots", Color: "#00a8cc"},
+			{Slug: "fivem-snapmatic", Name: "Videos", Color: "#56d4e8"},
 		},
 	},
 }
@@ -566,10 +623,12 @@ func enrichTopicView(t ForumTopic) map[string]interface{} {
 	accMu.Lock()
 	author := findUser(t.AuthorUsername)
 	var authorAvatar, authorDisplay, authorRole string
+	authorIsFounder := false
 	if author != nil {
 		authorAvatar = author.AvatarPath()
 		authorDisplay = author.EffectiveDisplayName()
 		authorRole = author.Role
+		authorIsFounder = author.IsFounderAccount()
 	} else {
 		authorAvatar = "/avatars/u/" + url.PathEscape(t.AuthorUsername) + "/64.png"
 		authorDisplay = t.AuthorUsername
@@ -615,6 +674,7 @@ func enrichTopicView(t ForumTopic) map[string]interface{} {
 		"AuthorDisplay":  authorDisplay,
 		"AuthorAvatar":   authorAvatar,
 		"AuthorRole":     authorRole,
+		"AuthorIsFounder": authorIsFounder,
 		"Pinned":         t.Pinned,
 		"Locked":         t.Locked,
 		"Views":          t.Views,
@@ -866,6 +926,7 @@ func forumTopicPage(w http.ResponseWriter, r *http.Request) {
 		av := "/avatars/u/" + url.PathEscape(p.AuthorUsername) + "/96.png"
 		dn := p.AuthorUsername
 		role := "user"
+		isFounder := false
 		title := "SIXM Community Member"
 		var discord, github, githubURL, steam, steamURL, website, location, bio, signature, bannerColor string
 		bannerColor = "#1e293b"
@@ -873,6 +934,7 @@ func forumTopicPage(w http.ResponseWriter, r *http.Request) {
 			av = pu.AvatarPath()
 			dn = pu.EffectiveDisplayName()
 			role = pu.Role
+			isFounder = pu.IsFounderAccount()
 			title = pu.EffectiveTitle()
 			discord = pu.DiscordTag
 			github = pu.GitHubHandle()
@@ -911,6 +973,7 @@ func forumTopicPage(w http.ResponseWriter, r *http.Request) {
 			"AuthorDisplay":   dn,
 			"AuthorAvatar":    av,
 			"AuthorRole":      role,
+			"AuthorIsFounder": isFounder,
 			"AuthorTitle":     title,
 			"AuthorDiscord":   discord,
 			"AuthorGitHub":    github,
@@ -943,9 +1006,19 @@ func forumTopicPage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	watching := false
+	if u != nil {
+		for _, id := range u.WatchedTopics {
+			if id == found.ID {
+				watching = true
+				break
+			}
+		}
+	}
 	renderPage(w, r, "forum_topic.tmpl", map[string]interface{}{
 		"Title":           found.Title + " - AFX Forum",
 		"Page":            "/forum",
+		"Watching":        watching,
 		"Topic":           found,
 		"Category":        cat,
 		"Posts":           postsView,
@@ -1007,6 +1080,44 @@ func forumReplyTopic(w http.ResponseWriter, r *http.Request) {
 	}
 
 	http.Redirect(w, r, "/forum/t/"+strconv.FormatInt(id, 10)+"#post-bottom", http.StatusSeeOther)
+}
+
+// forumWatchTopic toggles whether the current user watches a topic (the bell
+// on the topic timeline). Watching means new replies notify them. Returns the
+// new state as JSON for the AJAX toggle, or redirects for plain form posts.
+func forumWatchTopic(w http.ResponseWriter, r *http.Request) {
+	u := currentUser(r)
+	topicID, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if u == nil {
+		http.Redirect(w, r, "/login?next="+url.QueryEscape("/forum/t/"+strconv.FormatInt(topicID, 10)), http.StatusSeeOther)
+		return
+	}
+	accMu.Lock()
+	target := userByID(u.ID)
+	watching := false
+	if target != nil {
+		idx := -1
+		for i, id := range target.WatchedTopics {
+			if id == topicID {
+				idx = i
+				break
+			}
+		}
+		if idx >= 0 {
+			target.WatchedTopics = append(target.WatchedTopics[:idx], target.WatchedTopics[idx+1:]...)
+		} else {
+			target.WatchedTopics = append(target.WatchedTopics, topicID)
+			watching = true
+		}
+		target.UpdatedAt = time.Now().UnixMilli()
+		saveAccountsLocked()
+	}
+	accMu.Unlock()
+	if wantsJSONResponse(r) || strings.Contains(strings.ToLower(r.Header.Get("Content-Type")), "json") {
+		sendJSON(w, http.StatusOK, map[string]interface{}{"ok": true, "watching": watching})
+		return
+	}
+	http.Redirect(w, r, "/forum/t/"+strconv.FormatInt(topicID, 10), http.StatusSeeOther)
 }
 
 func forumLikePost(w http.ResponseWriter, r *http.Request) {

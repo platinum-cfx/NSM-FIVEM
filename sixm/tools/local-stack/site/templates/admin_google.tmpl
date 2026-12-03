@@ -1,0 +1,87 @@
+{{template "head" .}}
+<section style="max-width:1000px;margin:0 auto;padding:2.5rem 2rem 4rem">
+  <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px">
+    <a class="btn ghost sm" href="/admin/users">&larr; Staff Control Panel</a>
+    <a class="btn ghost sm" href="/login" target="_blank" rel="noopener">Open login page</a>
+  </div>
+  <div style="display:inline-flex;align-items:center;gap:8px;padding:4px 12px;border-radius:999px;background:rgba(47,123,255,0.16);border:1px solid rgba(47,123,255,0.42);color:#60a5fa;font-size:0.76rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px">
+    &#128272; AFX Administration
+  </div>
+  <h1 style="margin:0;font-size:2rem;font-weight:800;letter-spacing:-0.02em">Google Sign-In</h1>
+  <p class="muted" style="margin:6px 0 22px;font-size:0.95rem;max-width:70ch">
+    Lets people sign in to SIXM with their Google account. Paste the OAuth client ID and secret from
+    Google Cloud Console &rarr; Credentials here; it is saved on this server and takes effect immediately.
+  </p>
+
+  {{if .Msg}}<div style="margin-bottom:1.25rem;padding:12px 16px;border-radius:10px;background:rgba(16,185,129,0.16);border:1px solid rgba(16,185,129,0.45);color:#a7f3d0;font-weight:600">&#10003; {{.Msg}}</div>{{end}}
+  {{if .Error}}<div style="margin-bottom:1.25rem;padding:12px 16px;border-radius:10px;background:rgba(239,68,68,0.16);border:1px solid rgba(239,68,68,0.45);color:#fecaca;font-weight:600">&#9888; {{.Error}}</div>{{end}}
+
+  <div style="display:flex;align-items:center;gap:12px;padding:14px 18px;border-radius:12px;margin-bottom:22px;border:1px solid {{if .Enabled}}rgba(16,185,129,0.5);background:rgba(16,185,129,0.12){{else}}rgba(239,68,68,0.45);background:rgba(239,68,68,0.1){{end}}">
+    <span style="font-size:1.4rem">{{if .Enabled}}&#9989;{{else}}&#9940;{{end}}</span>
+    <div>
+      <div style="font-weight:800;color:#fff">{{if .Enabled}}Google sign-in is ON{{else}}Google sign-in is OFF{{end}}</div>
+      <div class="muted" style="font-size:0.85rem">
+        {{if .Enabled}}Loaded from: <code>{{.Source}}</code>{{if .ClientID}} &middot; client <code>{{.ClientID}}</code>{{end}}{{else}}The button is hidden on /login and /register until credentials are saved below.{{end}}
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="padding:22px;border-radius:14px;margin-bottom:22px">
+    <h2 style="margin:0 0 4px;font-size:1.12rem">Client credentials</h2>
+    <p class="muted" style="margin:0 0 16px;font-size:0.86rem">From Google Cloud Console &rarr; APIs &amp; Services &rarr; Credentials &rarr; your OAuth 2.0 Client ID.</p>
+    <form method="post" action="/admin/google">
+      <input type="hidden" name="action" value="save">
+      <label class="muted" style="display:block;font-size:0.82rem;font-weight:700;margin-bottom:6px">Client ID</label>
+      <input class="inp" type="text" name="client_id" autocomplete="off" spellcheck="false"
+             placeholder="123456789-abc.apps.googleusercontent.com" style="width:100%;margin-bottom:14px" required>
+      <label class="muted" style="display:block;font-size:0.82rem;font-weight:700;margin-bottom:6px">Client secret</label>
+      <input class="inp" type="password" name="client_secret" autocomplete="new-password" spellcheck="false"
+             placeholder="GOCSPX-..." style="width:100%;margin-bottom:16px" required>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn primary" type="submit">Save &amp; enable Google sign-in</button>
+      </div>
+    </form>
+    {{if .SavedExists}}
+    <form method="post" action="/admin/google" style="margin-top:12px">
+      <input type="hidden" name="action" value="clear">
+      <button class="btn ghost sm" type="submit">Remove saved credentials</button>
+    </form>
+    {{end}}
+  </div>
+
+  <div class="card" style="padding:22px;border-radius:14px;margin-bottom:22px">
+    <h2 style="margin:0 0 10px;font-size:1.12rem">Google Cloud Console setup</h2>
+    <ol class="muted" style="margin:0;padding-left:20px;font-size:0.9rem;line-height:1.75">
+      <li>APIs &amp; Services &rarr; OAuth consent screen: fill it in and set the publishing status to <strong>Published</strong>.</li>
+      <li>Credentials &rarr; your OAuth client &rarr; <strong>Authorized redirect URIs</strong>: add exactly<br>
+        <code style="display:inline-block;margin-top:6px;padding:6px 10px;border-radius:8px;background:rgba(255,255,255,0.08)">{{.RedirectURI}}</code>
+      </li>
+      <li>Copy the client ID and client secret into the form above.</li>
+    </ol>
+    <p class="muted" style="margin:12px 0 0;font-size:0.82rem">If the redirect URI is missing, Google shows <em>redirect_uri_mismatch</em> after the account picker.</p>
+  </div>
+
+  <details class="card" style="padding:18px 22px;border-radius:14px">
+    <summary style="cursor:pointer;font-weight:700">Troubleshooting: files the server looked for</summary>
+    <p class="muted" style="font-size:0.84rem;margin:12px 0 10px">
+      Credentials can also be supplied without this form, by dropping a file next to the executable.
+      These are the exact locations checked, in order (environment variables always win):
+    </p>
+    <table style="width:100%;border-collapse:collapse;font-size:0.82rem">
+      <thead><tr><th style="text-align:left;padding:6px 8px;border-bottom:1px solid rgba(255,255,255,0.15)">Path</th><th style="text-align:left;padding:6px 8px;border-bottom:1px solid rgba(255,255,255,0.15)">Status</th></tr></thead>
+      <tbody>
+      {{range .Checks}}
+        <tr>
+          <td style="padding:6px 8px;border-bottom:1px solid rgba(255,255,255,0.07);word-break:break-all"><code>{{.Path}}</code></td>
+          <td style="padding:6px 8px;border-bottom:1px solid rgba(255,255,255,0.07);color:{{if .OK}}#6ee7a8{{else}}#9aa3b2{{end}}">{{.State}}</td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+    <p class="muted" style="font-size:0.82rem;margin:14px 0 8px">Folders the app runs from (a credential file placed here is found automatically):</p>
+    <ul class="muted" style="font-size:0.82rem;margin:0;padding-left:20px">
+      {{range .Dirs}}<li><code>{{.Dir}}</code></li>{{end}}
+    </ul>
+  </details>
+</section>
+{{template "foot" .}}

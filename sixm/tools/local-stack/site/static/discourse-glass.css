@@ -1,0 +1,186 @@
+/* discourse-glass.css — glassmorphism surfaces for the AFX forum and user
+   profile pages ("the glass effect like everywhere else, for the whole page").
+   Loaded only by forum.tmpl, forum_topic.tmpl and profile.tmpl, after
+   style.css. Festive/Christmas styling lives in forum-festive.css (forums
+   only) so profile pages never pick up the holiday theme. */
+
+/* ---------------------------------------------------------------------------
+   Shared glass recipe
+   --------------------------------------------------------------------------- */
+:root {
+  --glass-bg: rgba(15, 19, 27, 0.62);
+  --glass-bg-soft: rgba(15, 19, 27, 0.45);
+  --glass-border: rgba(255, 255, 255, 0.09);
+  --glass-border-hi: rgba(255, 255, 255, 0.16);
+  --glass-blur: blur(18px) saturate(1.18);
+  --glass-shadow: 0 14px 40px rgba(0, 0, 0, 0.38);
+}
+
+/* ---------------------------------------------------------------------------
+   Header — floating glass bar (forum pages; profile keeps its user-theme
+   gradient header which is already glassy)
+   --------------------------------------------------------------------------- */
+body.dc-ember-body:not(.user-full-themed-page) .d-header {
+  background: rgba(12, 15, 22, 0.58) !important;
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border-bottom: 1px solid var(--glass-border) !important;
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.42) !important;
+}
+
+/* ---------------------------------------------------------------------------
+   Sidebar — glass rail on forum + profile
+   --------------------------------------------------------------------------- */
+body.dc-ember-body:not(.user-full-themed-page) .sidebar-wrapper {
+  background: var(--glass-bg) !important;
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border) !important;
+  border-radius: 14px;
+  box-shadow: var(--glass-shadow);
+  margin: 14px 0;
+  height: calc(100vh - 88px);
+}
+body.dc-ember-body:not(.user-full-themed-page) .sidebar-section-link:hover,
+body.dc-ember-body:not(.user-full-themed-page) .sidebar-section-link.active {
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* ---------------------------------------------------------------------------
+   Main content — one big glass sheet holding lists, posts and cards so the
+   forum artwork/background reads through every page consistently
+   --------------------------------------------------------------------------- */
+body.dc-ember-body:not(.user-full-themed-page) .d-main-outlet {
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
+  border-radius: 14px;
+  box-shadow: var(--glass-shadow);
+  padding: 22px 22px 52px 22px !important;
+  margin: 14px 0;
+}
+body.dc-ember-body:not(.user-full-themed-page) .d-outlet-wrapper {
+  align-items: start;
+}
+
+/* Rows and cards inside the sheet */
+.latest-topic-list-item,
+table.topic-list tbody tr.topic-list-item,
+table.category-list tbody tr,
+.d-topic-title {
+  border-color: rgba(255, 255, 255, 0.07) !important;
+}
+.latest-topic-list-item:hover,
+table.topic-list tbody tr.topic-list-item:hover,
+table.category-list tbody tr:hover {
+  background: rgba(255, 255, 255, 0.055) !important;
+  border-radius: 8px;
+}
+.topic-post {
+  border-color: rgba(255, 255, 255, 0.07) !important;
+}
+.topic-post:hover {
+  background: rgba(255, 255, 255, 0.035);
+  border-radius: 10px;
+}
+
+/* Cards, forms and panels floating on the sheet. Badge cards are left at
+   their original styling on purpose — badges must keep their own colors. */
+.latest-topic-list,
+.topic-map,
+.d-form-card,
+.summary-section .user-summary-card,
+.d-summary-user-row,
+.d-post-signature {
+  background: var(--glass-bg-soft) !important;
+  border: 1px solid var(--glass-border) !important;
+  border-radius: 10px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.d-summary-user-row:hover {
+  border-color: var(--glass-border-hi) !important;
+}
+
+/* ---------------------------------------------------------------------------
+   Profile pages — glass for the full page: nav tabs, stats, cards and forms,
+   on top of the existing per-user theme hero/sidebar/header
+   --------------------------------------------------------------------------- */
+body.user-full-themed-page .user-content-wrapper {
+  background: var(--glass-bg-soft);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
+  border-radius: 14px;
+  box-shadow: var(--glass-shadow);
+  padding: 16px 18px 8px;
+}
+body.user-full-themed-page .user-primary-navigation {
+  border-bottom-color: var(--glass-border) !important;
+}
+body.user-full-themed-page .top-section,
+body.user-full-themed-page .stats-section,
+body.user-full-themed-page .top-sub-section,
+body.user-full-themed-page .replies-and-topics-section,
+body.user-full-themed-page .top-categories-section {
+  background: var(--glass-bg-soft);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid var(--glass-border);
+  border-radius: 12px;
+  padding: 16px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+}
+body.user-full-themed-page .d-summary-user-row,
+body.user-full-themed-page .d-form-card {
+  background: var(--glass-bg-soft) !important;
+  border: 1px solid var(--glass-border) !important;
+  border-radius: 10px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+/* ---------------------------------------------------------------------------
+   Warm Christmas accents for profile + account pages ("make it feel warm,
+   like the hosting, still has that christmas color"). Light touch only: the
+   per-user theme colors keep working underneath.
+   --------------------------------------------------------------------------- */
+body.user-full-themed-page .user-primary-navigation .nav-pills > li > a.active {
+  background: linear-gradient(90deg, rgba(217, 65, 65, 0.32), rgba(240, 192, 96, 0.22)) !important;
+  border-color: rgba(240, 192, 96, 0.45) !important;
+  color: #fff !important;
+}
+body.user-full-themed-page .d-btn-primary {
+  background: linear-gradient(180deg, #d94141, #b93232) !important;
+  border: 1px solid rgba(240, 192, 96, 0.4) !important;
+}
+body.user-full-themed-page .d-btn-primary:hover {
+  box-shadow: 0 6px 22px rgba(217, 65, 65, 0.4) !important;
+}
+body.user-full-themed-page .user-main .about .details {
+  border-color: rgba(240, 192, 96, 0.28) !important;
+}
+body.user-full-themed-page .stats-title,
+body.user-full-themed-page .section-title {
+  color: #f0c060 !important;
+}
+
+/* Mobile: the glass sheet gets softer edges and full-bleed padding */
+@media (max-width: 980px) {
+  body.dc-ember-body:not(.user-full-themed-page) .d-main-outlet {
+    padding: 16px 12px 44px 12px !important;
+    border-radius: 10px;
+    margin: 10px 0;
+  }
+  body.dc-ember-body:not(.user-full-themed-page) .sidebar-wrapper {
+    margin: 10px 0;
+    height: auto;
+    max-height: 70vh;
+    background: rgba(12, 15, 22, 0.92) !important;
+  }
+  body.user-full-themed-page .user-content-wrapper {
+    padding: 12px 10px 6px;
+    border-radius: 10px;
+  }
+}
