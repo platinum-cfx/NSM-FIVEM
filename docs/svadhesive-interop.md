@@ -170,7 +170,9 @@ The upstream base URL is configurable:
 NSM_CFX_SERVERLIST=https://servers.fivem.net   # Go: -cfx-serverlist
 ```
 
-Empty disables the federation.
+**The federation is opt-in and off by default.** Without that setting the
+list contains NSM servers only, which is the behaviour NSM shipped with; the
+federation is an extra that an operator turns on deliberately.
 
 ### 4.1 The `Location` header
 

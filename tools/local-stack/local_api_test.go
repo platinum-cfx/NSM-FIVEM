@@ -1410,3 +1410,21 @@ func TestUpstreamFailureKeepsNSMList(t *testing.T) {
 		t.Fatalf("NSM server missing while the upstream is down")
 	}
 }
+
+func TestUpstreamFederationIsOptIn(t *testing.T) {
+	// The federation must stay off unless an upstream masterlist is named
+	// explicitly: the NSM server list lists NSM servers by default.
+	t.Setenv("NSM_CFX_SERVERLIST", "")
+	if url := upstreamServerListURLFromEnv(); url != "" {
+		t.Fatalf("the federation must be opt-in, got %q", url)
+	}
+
+	upstreamServerListURL = ""
+	entries, err := fetchUpstreamServers()
+	if err != nil {
+		t.Fatalf("a disabled federation must not fail: %v", err)
+	}
+	if len(entries) != 0 {
+		t.Fatalf("a disabled federation must not fetch anything: %v", entries)
+	}
+}

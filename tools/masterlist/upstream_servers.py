@@ -32,7 +32,7 @@ import urllib.request
 
 # Base URL of the upstream (Cfx) masterlist. Overridable so the NSM operator
 # can point at a mirror, and so the tests can point at a local stub.
-UPSTREAM_BASE = os.environ.get("NSM_CFX_SERVERLIST", "https://servers.fivem.net").rstrip("/")
+UPSTREAM_BASE = os.environ.get("NSM_CFX_SERVERLIST", "").rstrip("/")
 
 # How long a fetched upstream list is reused before it is refreshed.
 UPSTREAM_TTL = float(os.environ.get("NSM_CFX_SERVERLIST_TTL", "60"))
@@ -228,8 +228,14 @@ def _http_get(url, accept=None, timeout=None):
 
 
 def fetch_upstream_entries(force=False):
-    """Return the upstream server list as a list of (endpoint, data) tuples."""
+    """Return the upstream server list as a list of (endpoint, data) tuples.
+
+    The federation is opt-in: without NSM_CFX_SERVERLIST there is no upstream
+    and the NSM-only list is served.
+    """
     global _cache_entries, _cache_loaded_at, _cache_error
+    if not UPSTREAM_BASE:
+        return []
     now = time.time()
     with _cache_lock:
         fresh = (not force) and _cache_entries and (now - _cache_loaded_at) < UPSTREAM_TTL
@@ -270,6 +276,8 @@ def fetch_upstream_entries(force=False):
 
 def upstream_get(end_point):
     """Fetch a single upstream server, or None when it is unknown."""
+    if not UPSTREAM_BASE:
+        return None
     try:
         body, _url, _headers = _http_get(
             UPSTREAM_BASE + "/api/servers/single/" + urllib.parse.quote(end_point, safe=":")
@@ -292,6 +300,8 @@ def upstream_get(end_point):
 
 def upstream_icon(end_point, version):
     """Fetch an upstream server icon, or None when it is unavailable."""
+    if not UPSTREAM_BASE:
+        return None
     try:
         body, _url, _headers = _http_get(
             UPSTREAM_BASE + "/api/servers/icon/"

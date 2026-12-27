@@ -1269,7 +1269,7 @@ func main() {
 	opass := flag.String("owner-pass", os.Getenv("OWNER_PASS"), "set a new password for the owner account at startup")
 	keyPath := flag.String("ticket-public-key", "", "optional trusted RSA public key PEM; no tickets are issued")
 	reqKeys := flag.Bool("require-keys", os.Getenv("NSM_REQUIRE_KEYS") == "1", "require a valid NSM keymaster server key on /api/serverlist/ingress")
-	cfxList := flag.String("cfx-serverlist", upstreamServerListURLFromEnv(), "upstream (stock FiveM) masterlist whose server list is federated into ours; empty disables the federation")
+	cfxList := flag.String("cfx-serverlist", upstreamServerListURLFromEnv(), "optional upstream (stock FiveM) masterlist whose server list is federated into ours; empty (the default) keeps the NSM-only list")
 	flag.Parse()
 	requireKeys = *reqKeys
 	upstreamServerListURL = strings.TrimRight(strings.TrimSpace(*cfxList), "/")

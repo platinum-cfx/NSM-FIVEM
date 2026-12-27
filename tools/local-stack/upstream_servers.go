@@ -8,6 +8,9 @@
 //
 // Design rules (mirrored by tools/masterlist/upstream_servers.py):
 //
+//   - Opt-in. The federation is off unless an upstream masterlist is
+//     configured (-cfx-serverlist / NSM_CFX_SERVERLIST); by default the
+//     list contains only NSM servers.
 //   - Fail open. If Cfx is unreachable or answers with something we do not
 //     understand we keep serving the NSM-only list.
 //   - Never relay player identities. Cfx's stream carries per-player names
@@ -30,9 +33,6 @@ import (
 )
 
 const (
-	// Default Cfx masterlist that publishes the stock FiveM server list.
-	defaultUpstreamServerList = "https://servers.fivem.net"
-
 	// How long a fetched upstream list is reused before it is refreshed.
 	upstreamListTTL = 60 * time.Second
 
@@ -44,8 +44,9 @@ const (
 )
 
 // upstreamServerListURL is the base URL of the upstream masterlist. Empty
-// disables the federation entirely (used by the tests).
-var upstreamServerListURL = defaultUpstreamServerList
+// disables the federation entirely - it is opt-in, because the NSM server
+// list is meant to list NSM servers and the federation is an extra.
+var upstreamServerListURL = ""
 
 // Server variables that are never republished by NSM.
 var upstreamSensitiveVars = map[string]bool{
@@ -409,9 +410,12 @@ func upstreamIcon(endPoint, version string) ([]byte, bool) {
 }
 
 // upstreamServerListURLFromEnv resolves the configured upstream masterlist.
+//
+// The federation is opt-in: NSM_CFX_SERVERLIST must name an upstream
+// masterlist (for example https://servers.fivem.net) for it to be used.
 func upstreamServerListURLFromEnv() string {
 	if v := strings.TrimSpace(os.Getenv("NSM_CFX_SERVERLIST")); v != "" {
 		return strings.TrimRight(v, "/")
 	}
-	return defaultUpstreamServerList
+	return ""
 }

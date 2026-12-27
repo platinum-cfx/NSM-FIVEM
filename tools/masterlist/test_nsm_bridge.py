@@ -312,3 +312,21 @@ class StreamPathTests(unittest.TestCase):
         status, body, _ = self.request("GET", path)
         self.assertEqual(status, 200, "the Location target must resolve")
         self.assertEqual(body, self.request("GET", "/api/servers/streamRedir/")[1])
+
+
+class UpstreamOptInTests(unittest.TestCase):
+    """The upstream federation must be opt-in."""
+
+    def test_federation_is_off_without_configuration(self):
+        import os
+
+        os.environ.pop("NSM_CFX_SERVERLIST", None)
+        import importlib
+
+        import upstream_servers
+
+        importlib.reload(upstream_servers)
+        self.assertEqual(upstream_servers.UPSTREAM_BASE, "")
+        self.assertEqual(upstream_servers.fetch_upstream_entries(), [])
+        self.assertIsNone(upstream_servers.upstream_get("1.2.3.4:30120"))
+        self.assertIsNone(upstream_servers.upstream_icon("1.2.3.4:30120", "0"))
