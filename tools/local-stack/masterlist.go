@@ -236,6 +236,42 @@ func streamBytes(entries map[string]*entry) []byte {
 	return out
 }
 
+// mergedServerEntries combines the NSM-registered servers with the upstream
+// (stock FiveM) servers, so one browser shows both networks. NSM entries win
+// when both networks list the same endpoint.
+func mergedServerEntries() map[string]*entry {
+	out := map[string]*entry{}
+	for ep, e := range reg.live() {
+		d := e.data
+		applyMods(ep, &d)
+		out[ep] = &entry{data: d, last: e.last}
+	}
+	for ep, d := range upstreamServers() {
+		if _, exists := out[ep]; exists {
+			continue
+		}
+		up := d
+		out[ep] = &entry{data: up}
+	}
+	return out
+}
+
+// publicBaseURL is the absolute base URL this masterlist is reachable under.
+func publicBaseURL(r *http.Request) string {
+	if configuredPublicURL != "" {
+		return configuredPublicURL
+	}
+	host := strings.TrimSpace(r.Header.Get("Host"))
+	if host == "" {
+		host = "127.0.0.1"
+	}
+	scheme := "http"
+	if strings.EqualFold(strings.TrimSpace(r.Header.Get("X-Forwarded-Proto")), "https") {
+		scheme = "https"
+	}
+	return scheme + "://" + host
+}
+
 // ---------------------------------------------------------------------------
 // registry
 // ---------------------------------------------------------------------------
@@ -741,17 +777,15 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		fmt.Fprint(w, body)
 
-	case path == "/api/servers/streamRedir/" || path == "/api/servers/streamRedir":
-		live := reg.live()
-		out := make(map[string]*entry, len(live))
-		for ep, e := range live {
-			d := e.data
-			applyMods(ep, &d)
-			out[ep] = &entry{data: d, last: e.last}
-		}
-		body := streamBytes(out)
+	case path == "/api/servers/streamRedir/" || path == "/api/servers/streamRedir" || path == "/api/servers/stream/" || path == "/api/servers/stream":
+		// The in-game browser resolves the list through this endpoint and
+		// reads the Location header, so we send both: the Location header
+		// for the browser and the stream itself for anything that reads the
+		// body directly.
+		body := streamBytes(mergedServerEntries())
 		w.Header().Set("Content-Type", "application/octet-stream")
 		w.Header().Set("Content-Length", strconv.Itoa(len(body)))
+		w.Header().Set("Location", publicBaseURL(r)+"/api/servers/stream/")
 		w.WriteHeader(http.StatusOK)
 		w.Write(body)
 
@@ -760,11 +794,25 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if d := reg.get(ep); d != nil {
 			applyMods(ep, d)
 			sendJSON(w, http.StatusOK, map[string]interface{}{"EndPoint": ep, "Data": d})
+		} else if found, d := upstreamSingle(ep); d != nil {
+			sendJSON(w, http.StatusOK, map[string]interface{}{"EndPoint": found, "Data": d})
 		} else {
 			sendJSON(w, http.StatusNotFound, map[string]interface{}{})
 		}
 
 	case strings.HasPrefix(path, "/api/servers/icon/"):
+		rest := strings.TrimPrefix(path, "/api/servers/icon/")
+		if idx := strings.LastIndex(rest, "/"); idx > 0 {
+			ep := rest[:idx]
+			version := strings.TrimSuffix(rest[idx+1:], ".png")
+			if icon, ok := upstreamIcon(ep, version); ok {
+				w.Header().Set("Content-Type", "image/png")
+				w.Header().Set("Content-Length", strconv.Itoa(len(icon)))
+				w.WriteHeader(http.StatusOK)
+				w.Write(icon)
+				return
+			}
+		}
 		w.Header().Set("Content-Type", "image/png")
 		w.WriteHeader(http.StatusNotFound)
 
@@ -813,10 +861,8 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	case path == "/runtime/counts.json":
 		players := int64(0)
-		for ep, e := range reg.live() {
-			d := e.data
-			applyMods(ep, &d)
-			players += d.Clients
+		for _, e := range mergedServerEntries() {
+			players += e.data.Clients
 		}
 		sendJSON(w, http.StatusOK, []interface{}{players, nil, nil})
 
@@ -1223,8 +1269,13 @@ func main() {
 	opass := flag.String("owner-pass", os.Getenv("OWNER_PASS"), "set a new password for the owner account at startup")
 	keyPath := flag.String("ticket-public-key", "", "optional trusted RSA public key PEM; no tickets are issued")
 	reqKeys := flag.Bool("require-keys", os.Getenv("NSM_REQUIRE_KEYS") == "1", "require a valid NSM keymaster server key on /api/serverlist/ingress")
+	cfxList := flag.String("cfx-serverlist", upstreamServerListURLFromEnv(), "upstream (stock FiveM) masterlist whose server list is federated into ours; empty disables the federation")
 	flag.Parse()
 	requireKeys = *reqKeys
+	upstreamServerListURL = strings.TrimRight(strings.TrimSpace(*cfxList), "/")
+	if upstreamServerListURL == "" {
+		log.Printf("Upstream (stock FiveM) server-list federation is disabled")
+	}
 	parsedBind := net.ParseIP(*bind)
 	if parsedBind == nil {
 		log.Fatalf("invalid -bind IP address: %q", *bind)

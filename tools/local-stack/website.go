@@ -438,6 +438,13 @@ func buildMux() *http.ServeMux {
 	mux := http.NewServeMux()
 	registerUIRoutes(mux)
 
+	// The in-game server browser resolves the list through /api/servers/streamRedir/
+	// and then fetches the Location we hand back. Serve the stream under its
+	// own path as well so the browser (and any direct reader) can use it.
+	listHandler := &handler{}
+	mux.Handle("/api/servers/stream/", listHandler)
+	mux.Handle("/api/servers/stream", listHandler)
+
 	// static
 	static, _ := fs.Sub(siteFS, "site/static")
 	mux.Handle("/css/", http.StripPrefix("/css/", http.FileServer(http.FS(static))))

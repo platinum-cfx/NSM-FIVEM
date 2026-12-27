@@ -29,6 +29,10 @@ func setupTest(t *testing.T) http.Handler {
 	ticketPublicKey = ""
 	requireKeys = false
 	keyClock = time.Now
+	// No upstream (stock FiveM) federation during tests unless a test opts in.
+	upstreamServerListURL = ""
+	upstreamEntries = map[string]ServerData{}
+	upstreamFetched = time.Time{}
 	tmp := t.TempDir()
 	accPath = filepath.Join(tmp, "accounts.json")
 	forumPath = filepath.Join(tmp, "forum.json")
@@ -1258,8 +1262,151 @@ func TestUpvotesFeaturedAndJoinLinks(t *testing.T) {
 	}
 }
 
+// bridgeHeartbeatFixture is the heartbeat that tools/nsm-bridge (the drop-in
+// FiveM script) posts to /api/serverlist/ingress. It is the fixture generated
+// from the script itself (tools/nsm-bridge/tests/emit_heartbeat.py), so this
+// test exercises the exact payload an owner would produce.
+func bridgeHeartbeatFixture(t *testing.T) string {
+	t.Helper()
+	path := filepath.Join("..", "nsm-bridge", "tests", "fixtures", "heartbeat.json")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("cannot read the nsm-bridge fixture: %v", err)
+	}
+	return string(raw)
+}
 
+func TestBridgeHeartbeatIsListed(t *testing.T) {
+	h := setupTest(t)
 
+	if w := request(h, "POST", "/api/serverlist/ingress", bridgeHeartbeatFixture(t)); w.Code != 200 {
+		t.Fatalf("bridge heartbeat rejected: %d %s", w.Code, w.Body.String())
+	}
 
+	w := request(h, "GET", "/api/servers/streamRedir/", "")
+	if w.Code != 200 {
+		t.Fatalf("streamRedir failed: %d", w.Code)
+	}
+	entries, err := decodeUpstreamStream(w.Body.Bytes())
+	if err != nil {
+		t.Fatalf("stream decode failed: %v", err)
+	}
+	data, ok := entries["127.0.0.1:30120"]
+	if !ok {
+		t.Fatalf("bridge server missing from the list: %v", entries)
+	}
+	if data.Hostname != "My FiveM Server" || data.Clients != 3 || data.SVMaxclients != 48 {
+		t.Fatalf("unexpected bridge entry: %+v", data)
+	}
+	if data.Vars["gamename"] != "gta5" {
+		t.Fatalf("browser filter var missing: %+v", data.Vars)
+	}
 
+	// The in-game browser resolves the list through the Location header.
+	loc := w.Header().Get("Location")
+	if !strings.HasSuffix(loc, "/api/servers/stream/") {
+		t.Fatalf("Location header missing: %q", loc)
+	}
 
+	// The stream path serves the same list.
+	wStream := request(h, "GET", "/api/servers/stream/", "")
+	if wStream.Code != 200 {
+		t.Fatalf("stream path failed: %d", wStream.Code)
+	}
+	if _, err := decodeUpstreamStream(wStream.Body.Bytes()); err != nil {
+		t.Fatalf("stream path body is not a server stream: %v", err)
+	}
+	if wStream.Body.String() != w.Body.String() {
+		t.Fatalf("the Location target does not serve the same list")
+	}
+
+	// And the single-server lookup resolves it.
+	wSingle := request(h, "GET", "/api/servers/single/127.0.0.1:30120", "")
+	if wSingle.Code != 200 || !strings.Contains(wSingle.Body.String(), "My FiveM Server") {
+		t.Fatalf("single lookup failed: %d %s", wSingle.Code, wSingle.Body.String())
+	}
+}
+
+func TestUpstreamFederation(t *testing.T) {
+	h := setupTest(t)
+
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/api/servers/streamRedir/"):
+			body := streamBytes(map[string]*entry{
+				"1.2.3.4:30120": {data: ServerData{
+					Hostname: "Stock FiveM Server",
+					Clients:  7,
+					Vars:     map[string]string{"gamename": "gta5", "sv_licenseKey": "secret"},
+				}},
+			})
+			w.Header().Set("Content-Type", "application/octet-stream")
+			w.Write(body)
+		case strings.Contains(r.URL.Path, "/api/servers/single/"):
+			w.Header().Set("Content-Type", "application/json")
+			w.Write([]byte(`{"EndPoint":"1.2.3.4:30120","Data":{"hostname":"Stock FiveM Server","clients":7,"vars":{"gamename":"gta5","sv_licenseKey":"secret"}}}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer upstream.Close()
+
+	upstreamServerListURL = upstream.URL
+	upstreamEntries = map[string]ServerData{}
+	upstreamFetched = time.Time{}
+
+	if w := request(h, "POST", "/api/serverlist/ingress", bridgeHeartbeatFixture(t)); w.Code != 200 {
+		t.Fatalf("bridge heartbeat rejected: %d %s", w.Code, w.Body.String())
+	}
+
+	w := request(h, "GET", "/api/servers/streamRedir/", "")
+	entries, err := decodeUpstreamStream(w.Body.Bytes())
+	if err != nil {
+		t.Fatalf("stream decode failed: %v", err)
+	}
+	if _, ok := entries["127.0.0.1:30120"]; !ok {
+		t.Fatalf("NSM server missing from the merged list")
+	}
+	stock, ok := entries["1.2.3.4:30120"]
+	if !ok {
+		t.Fatalf("upstream server missing from the merged list: %v", entries)
+	}
+	if stock.Hostname != "Stock FiveM Server" || stock.Clients != 7 {
+		t.Fatalf("unexpected upstream entry: %+v", stock)
+	}
+	if _, leaked := stock.Vars["sv_licenseKey"]; leaked {
+		t.Fatalf("upstream secret var was republished: %+v", stock.Vars)
+	}
+
+	// The single-server lookup falls back to the upstream masterlist.
+	wSingle := request(h, "GET", "/api/servers/single/1.2.3.4:30120", "")
+	if wSingle.Code != 200 || !strings.Contains(wSingle.Body.String(), "Stock FiveM Server") {
+		t.Fatalf("upstream single lookup failed: %d %s", wSingle.Code, wSingle.Body.String())
+	}
+	if strings.Contains(wSingle.Body.String(), "secret") {
+		t.Fatalf("upstream secret var was republished: %s", wSingle.Body.String())
+	}
+}
+
+func TestUpstreamFailureKeepsNSMList(t *testing.T) {
+	h := setupTest(t)
+
+	upstreamServerListURL = "http://127.0.0.1:1"
+	upstreamEntries = map[string]ServerData{}
+	upstreamFetched = time.Time{}
+
+	if w := request(h, "POST", "/api/serverlist/ingress", bridgeHeartbeatFixture(t)); w.Code != 200 {
+		t.Fatalf("bridge heartbeat rejected: %d %s", w.Code, w.Body.String())
+	}
+	w := request(h, "GET", "/api/servers/streamRedir/", "")
+	if w.Code != 200 {
+		t.Fatalf("streamRedir failed: %d", w.Code)
+	}
+	entries, err := decodeUpstreamStream(w.Body.Bytes())
+	if err != nil {
+		t.Fatalf("stream decode failed: %v", err)
+	}
+	if _, ok := entries["127.0.0.1:30120"]; !ok {
+		t.Fatalf("NSM server missing while the upstream is down")
+	}
+}

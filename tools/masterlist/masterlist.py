@@ -41,9 +41,15 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import upstream_servers
+
 HEARTBEAT_TTL = 300.0
 GAMENAME = "gta5"
 MAX_HEARTBEAT_BYTES = 1024 * 1024
+
+# Absolute base URL this masterlist is reachable under. Empty = derive it
+# from the request's Host header.
+PUBLIC_URL = ""
 
 # ---------------------------------------------------------------------------
 # protobuf encoding (schema extracted from the cfx-ui worker bundle:
@@ -273,6 +279,28 @@ class Handler(BaseHTTPRequestHandler):
             return ff.split(",")[0].strip()
         return self.client_address[0]
 
+    def public_base(self):
+        """Absolute base URL this masterlist is reachable under."""
+        if PUBLIC_URL:
+            return PUBLIC_URL
+        host = self.headers.get("Host") or "127.0.0.1"
+        proto = self.headers.get("X-Forwarded-Proto") or "http"
+        return "%s://%s" % (proto, host)
+
+    def merged_entries(self):
+        """NSM-registered servers plus the upstream (stock FiveM) servers.
+
+        NSM entries win when both networks list the same endpoint. The
+        upstream list is best-effort: if it cannot be fetched we simply serve
+        the NSM-only list.
+        """
+        entries = dict(REGISTRY.entries())
+        for ep, data in upstream_servers.fetch_upstream_entries():
+            if ep not in entries:
+                entries[ep] = data
+        # fill connectEndPoints now that we know the EndPoints
+        return [(ep, dict(d, connectEndPoints=[ep])) for ep, d in sorted(entries.items())]
+
     def log_message(self, fmt, *args):
         print("[%s] %s %s" % (time.strftime("%Y-%m-%d %H:%M:%S"),
                               self.command, fmt % args), flush=True)
@@ -293,11 +321,21 @@ class Handler(BaseHTTPRequestHandler):
         if path in ("/", "/health"):
             self._send(200, "NSM masterlist service\n", "text/plain")
 
-        elif path == "/api/servers/streamRedir/":
-            entries = REGISTRY.entries()
-            # fill connectEndPoints now that we know the EndPoints
-            fixed = [(ep, dict(d, connectEndPoints=[ep])) for ep, d in entries]
-            self._send(200, stream_bytes(fixed), "application/octet-stream")
+        elif path in ("/api/servers/streamRedir/", "/api/servers/streamRedir",
+                      "/api/servers/stream", "/api/servers/stream/"):
+            # The in-game browser resolves the list through this endpoint. It
+            # expects a redirect (the client's `gsclient:url` RPC reads the
+            # Location header), so we send both: the Location header for the
+            # browser and the stream itself for anything that reads the body.
+            body = stream_bytes(self.merged_entries())
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Location", self.public_base() + "/api/servers/stream/")
+            self._cors()
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(body)
 
         elif path.startswith("/api/servers/single/"):
             ep = path[len("/api/servers/single/"):]
@@ -305,11 +343,24 @@ class Handler(BaseHTTPRequestHandler):
             if data:
                 data = dict(data, connectEndPoints=[ep])
                 self._json({"EndPoint": ep, "Data": data})
-            else:
-                self._json({}, 404)
+                return
+            upstream = upstream_servers.upstream_get(ep)
+            if upstream:
+                ep_found, data = upstream
+                data = dict(data, connectEndPoints=[ep_found])
+                self._json({"EndPoint": ep_found, "Data": data})
+                return
+            self._json({}, 404)
 
         elif path.startswith("/api/servers/icon/"):
-            self._send(404, b"", "image/png")
+            icon = upstream_servers.upstream_icon(
+                path[len("/api/servers/icon/"):].rsplit("/", 1)[0],
+                path[len("/api/servers/icon/"):].rsplit("/", 1)[-1].replace(".png", ""),
+            )
+            if icon:
+                self._send(200, icon, "image/png")
+            else:
+                self._send(404, b"", "image/png")
 
         elif path == "/api/ticket/pubkey":
             self._json({"key": TICKET_PUBKEY_B64})
@@ -330,8 +381,7 @@ class Handler(BaseHTTPRequestHandler):
             self._json({})
 
         elif path == "/runtime/counts.json":
-            entries = REGISTRY.entries()
-            players = sum(_num(d.get("clients")) for _, d in entries)
+            players = sum(_num(d.get("clients")) for _, d in self.merged_entries())
             self._json([players, 0, players])
 
         else:
@@ -379,10 +429,16 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
+    global PUBLIC_URL
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=80)
     ap.add_argument("--bind", default="0.0.0.0")
+    ap.add_argument("--public-url", default="",
+                    help="absolute base URL this masterlist is reachable under "
+                         "(used for the server-list Location header)")
     args = ap.parse_args()
+
+    PUBLIC_URL = args.public_url.rstrip("/")
 
     srv = ThreadingHTTPServer((args.bind, args.port), Handler)
     srv.daemon_threads = True
