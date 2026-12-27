@@ -53,10 +53,23 @@ local state = {
 -- ---------------------------------------------------------------------------
 
 local function loadConfigFile()
-    local chunk = loadfile(RESOURCE .. '/config.lua')
+    local chunk
+
+    -- LoadResourceFile is the documented way to read a file that sits next
+    -- to this script; loadfile is the fallback for plain Lua runtimes.
+    if type(LoadResourceFile) == 'function' then
+        local source = LoadResourceFile(RESOURCE, 'config.lua')
+        if type(source) == 'string' and source ~= '' then
+            chunk = load(source, '@' .. RESOURCE .. '/config.lua')
+        end
+    end
+    if not chunk then
+        chunk = loadfile(RESOURCE .. '/config.lua')
+    end
     if not chunk then
         return {}
     end
+
     local ok, result = pcall(chunk)
     if ok and type(result) == 'table' then
         return result

@@ -87,22 +87,40 @@ function RegisterCommand() end
 -- that would have been serialised.
 json = { encode = function(value) return value end }
 
+-- The config the harness hands to the script. Both ways of reading it are
+-- exercised: 'resource' uses FiveM's LoadResourceFile (what a real server
+-- does), 'loadfile' uses the plain Lua fallback.
+local CONFIG_SOURCE = [[
+return {
+    masterlist = 'https://nsmultiplayer.com',
+    serverKey = 'nsm_srv_0123456789abcdef.0123456789abcdef0123456789abcdef0123456789abcdef',
+    interval = 180,
+    ipOverride = '',
+    port = 0,
+    extraTags = 'fivem',
+    private = false,
+}
+]]
+
+local CONFIG_MODE = BRIDGE_CONFIG_MODE or 'resource'
+
 local realLoadfile = loadfile
 function loadfile(path)
     if path:match('config%.lua$') then
         return function()
-            return {
-                masterlist = 'https://nsmultiplayer.com',
-                serverKey = 'nsm_srv_0123456789abcdef.0123456789abcdef0123456789abcdef0123456789abcdef',
-                interval = 180,
-                ipOverride = '',
-                port = 0,
-                extraTags = 'fivem',
-                private = false,
-            }
+            return assert(load(CONFIG_SOURCE, '@config.lua'))()
         end
     end
     return realLoadfile(path)
+end
+
+if CONFIG_MODE == 'resource' then
+    function LoadResourceFile(resource, file)
+        if resource == RESOURCE and file == 'config.lua' then
+            return CONFIG_SOURCE
+        end
+        return nil
+    end
 end
 
 function PerformHttpRequest(url, callback, method, body, headers)
