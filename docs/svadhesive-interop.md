@@ -174,6 +174,10 @@ NSM_CFX_SERVERLIST=https://servers.fivem.net   # Go: -cfx-serverlist
 list contains NSM servers only, which is the behaviour NSM shipped with; the
 federation is an extra that an operator turns on deliberately.
 
+The website (`/servers`, `/api/servers/live`) keeps showing NSM servers only,
+because those pages carry NSM-specific data (upvotes, feature unlocks,
+modifications) that an upstream entry does not have.
+
 ### 4.1 The `Location` header
 
 The in-game browser does not fetch the server list itself. It calls the
