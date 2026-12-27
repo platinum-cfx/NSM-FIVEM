@@ -1,0 +1,130 @@
+name: Publish NSM-Masterlist.exe
+
+# Publishes the Windows x64 NSM-Masterlist.exe asset of the
+# nsm-v0.8.0-candidate GitHub release.
+#
+# This is deliberately narrower than build-v078-release.yml: it only builds
+# and republishes the masterlist binary, so a masterlist fix never forces a
+# rebuild/republish of the multi-hundred-megabyte client and server assets.
+#
+# The gate before uploading is the server-list contract the in-game browser
+# depends on (documented in PR #6):
+#   GET /api/servers/streamRedir/  ->  302 + Location
+#   GET /api/servers/stream/       ->  200 + protobuf server list
+# plus the repository's locked v0.7.7 path gate.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'tools/local-stack/**'
+      - '.github/workflows/publish-masterlist-release.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish-masterlist:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Fetch tags and verify locked v0.7.7 launch/entitlement paths
+        run: |
+          git fetch origin --tags
+          bash docs/nsm-audit-v077/check-v077-locked.sh
+
+      - name: Set up Go 1.22
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+          cache-dependency-path: tools/local-stack/go.sum
+
+      - name: Vet and test the masterlist
+        working-directory: tools/local-stack
+        run: |
+          set -euo pipefail
+          go vet ./...
+          go test ./...
+
+      - name: Smoke test the server-list contract
+        working-directory: tools/local-stack
+        run: |
+          set -euo pipefail
+          go build -o /tmp/nsm-masterlist-smoke .
+
+          # The in-game browser issues the request with followLocation = false
+          # and hands the Location header to the UI, so /api/servers/streamRedir/
+          # has to be a real redirect - answering 200 leaves the browser
+          # without a server list.
+          #
+          # Run 1 - production-like configuration (default -public-url):
+          # the redirect must point at the public site.
+          /tmp/nsm-masterlist-smoke -bind 127.0.0.1 -port 18091 >/tmp/smoke1.log 2>&1 &
+          SMOKE1_PID=$!
+          for _ in $(seq 1 30); do
+            curl -sf http://127.0.0.1:18091/health >/dev/null && break
+            sleep 1
+          done
+          curl -sf http://127.0.0.1:18091/health | grep -q '"version":"0.7.7-local"'
+          curl -s -D /tmp/redir1.hdr -o /tmp/redir1.body http://127.0.0.1:18091/api/servers/streamRedir/
+          grep -qi '^HTTP/1.1 302' /tmp/redir1.hdr
+          grep -qi '^Location: https://nsmultiplayer.com/api/servers/stream/' /tmp/redir1.hdr
+          # The list itself is served from the direct stream endpoint.
+          curl -s -D /tmp/stream1.hdr -o /tmp/stream1.bin http://127.0.0.1:18091/api/servers/stream/
+          grep -qi '^HTTP/1.1 200' /tmp/stream1.hdr
+          test -s /tmp/stream1.bin
+          # The website the binary serves must still come up.
+          curl -sf http://127.0.0.1:18091/ -o /tmp/index1.html
+          grep -q 'NSM' /tmp/index1.html
+          kill $SMOKE1_PID 2>/dev/null || true
+          wait $SMOKE1_PID 2>/dev/null || true
+
+          # Run 2 - without a configured public URL the redirect has to fall
+          # back to the Host the request came in on (Go keeps it in r.Host,
+          # not in r.Header).
+          /tmp/nsm-masterlist-smoke -bind 127.0.0.1 -port 18092 -public-url "" >/tmp/smoke2.log 2>&1 &
+          SMOKE2_PID=$!
+          for _ in $(seq 1 30); do
+            curl -sf http://127.0.0.1:18092/health >/dev/null && break
+            sleep 1
+          done
+          curl -s -D /tmp/redir2.hdr -o /tmp/redir2.body http://127.0.0.1:18092/api/servers/streamRedir/
+          grep -qi '^HTTP/1.1 302' /tmp/redir2.hdr
+          grep -qi '^Location: http://127.0.0.1:18092/api/servers/stream/' /tmp/redir2.hdr
+          kill $SMOKE2_PID 2>/dev/null || true
+          wait $SMOKE2_PID 2>/dev/null || true
+
+      - name: Cross-compile Windows x64 NSM-Masterlist.exe
+        run: |
+          set -euo pipefail
+          (cd tools/local-stack && GOOS=windows GOARCH=amd64 go build -o /tmp/NSM-Masterlist.exe .)
+          ls -l /tmp/NSM-Masterlist.exe
+          sha256sum /tmp/NSM-Masterlist.exe | tee /tmp/masterlist.sha256
+          # The shipped binary has to carry the redirect contract.
+          strings /tmp/NSM-Masterlist.exe | grep -qF '/api/servers/streamRedir/'
+          strings /tmp/NSM-Masterlist.exe | grep -qF '/api/servers/stream/'
+          echo "redirect routes present in the Windows binary"
+
+      - name: Upload NSM-Masterlist.exe to nsm-v0.8.0-candidate
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release upload nsm-v0.8.0-candidate /tmp/NSM-Masterlist.exe --clobber
+          # Verify the published asset is exactly the binary we just built.
+          LOCAL_DIGEST="$(cut -d' ' -f1 /tmp/masterlist.sha256)"
+          REMOTE_DIGEST="$(gh api repos/platinum-cfx/NSM-FIVEM/releases/tags/nsm-v0.8.0-candidate \
+            --jq '.assets[] | select(.name=="NSM-Masterlist.exe") | .digest' | cut -d: -f2)"
+          echo "local sha256  : $LOCAL_DIGEST"
+          echo "release sha256: $REMOTE_DIGEST"
+          if [ "$LOCAL_DIGEST" != "$REMOTE_DIGEST" ]; then
+            echo "::error::published asset digest does not match the built binary"
+            exit 1
+          fi
+          echo "Published NSM-Masterlist.exe matches the build from ${{ github.sha }}"
