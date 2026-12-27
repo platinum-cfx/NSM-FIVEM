@@ -72,7 +72,11 @@ class HTTPTests(unittest.TestCase):
         body = {'port': 30120, 'fallbackData': {'dynamic': {'clients': 1}}}
         status, _ = self.request('POST', '/api/serverlist/ingress', json.dumps(body))
         self.assertEqual(status, 200)
-        status, stream = self.request('GET', '/api/servers/streamRedir/')
+        # /api/servers/streamRedir/ is a redirect; the list itself is served
+        # from the path it points at.
+        status, _ = self.request('GET', '/api/servers/streamRedir/')
+        self.assertEqual(status, 302)
+        status, stream = self.request('GET', '/api/servers/stream/')
         self.assertEqual(status, 200)
         self.assertTrue(stream)
 

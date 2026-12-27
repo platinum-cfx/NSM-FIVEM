@@ -51,6 +51,34 @@ Servers appear in the browser only while they heartbeat; entries expire after
 5 minutes. The service forces `vars.gamename = gta5` so the client's browser
 filter (`init(["gta5"])`) shows them.
 
+`GET /api/servers/streamRedir/` also answers with a `Location` header pointing
+at `GET /api/servers/stream/`, which serves the same list: the in-game
+browser resolves the list through that header.
+
+## Listing a stock FiveM server
+
+A server that is not hosted by NSM can put itself on the list with the
+`nsm-bridge` resource — see [`../nsm-bridge/README.md`](../nsm-bridge/README.md):
+
+```
+ensure nsm-bridge
+```
+
+It posts the same heartbeat the FXServer posts, so the server shows up in the
+NSM client and on the website, and NSM clients can join it.
+
+## Optional: the upstream (stock FiveM) server list
+
+Set `NSM_CFX_SERVERLIST` to federate Cfx's public server list into the NSM
+list, so NSM clients can also find servers NSM does not host:
+
+```
+NSM_CFX_SERVERLIST=https://servers.fivem.net python3 masterlist.py --port 8080
+```
+
+The federation is **off by default**, fails open, republishes no player
+identities and strips key-bearing server variables.
+
 ## Server configuration (on the NSM server)
 
 ```

@@ -29,6 +29,10 @@ func setupTest(t *testing.T) http.Handler {
 	ticketPublicKey = ""
 	requireKeys = false
 	keyClock = time.Now
+	// No upstream (stock FiveM) federation during tests unless a test opts in.
+	upstreamServerListURL = ""
+	upstreamEntries = map[string]ServerData{}
+	upstreamFetched = time.Time{}
 	tmp := t.TempDir()
 	accPath = filepath.Join(tmp, "accounts.json")
 	forumPath = filepath.Join(tmp, "forum.json")
@@ -60,8 +64,9 @@ func TestRouteContracts(t *testing.T) {
 		{"GET", "/v1/public/notices/fivem", 200, `[]`},
 		{"GET", "/v1/public/pool-size-limits/fivem", 200, `{}`},
 		{"GET", "/runtime/counts.json", 200, `[0,null,null]`},
-		{"GET", "/api/servers/streamRedir/", 200, ``},
-		{"GET", "/api/servers/streamRedir", 200, ``},
+		{"GET", "/api/servers/streamRedir/", 302, ``},
+		{"GET", "/api/servers/streamRedir", 302, ``},
+		{"GET", "/api/servers/stream/", 200, ``},
 		{"GET", "/api/servers/single/127.0.0.1:30120", 404, `{}`},
 		{"GET", "/api/servers/icon/127.0.0.1:30120/0.png", 404, ``},
 		{"GET", "/api/ticket/pubkey", 503, `no trusted public key`},
@@ -95,7 +100,7 @@ func TestHeartbeatStreamAndExpiry(t *testing.T) {
 	if w := request(h, "POST", "/api/serverlist/ingress", validHeartbeat); w.Code != 200 {
 		t.Fatal(w.Body.String())
 	}
-	w := request(h, "GET", "/api/servers/streamRedir/", "")
+	w := request(h, "GET", "/api/servers/stream/", "")
 	b := w.Body.Bytes()
 	if len(b) < 4 || int(binary.LittleEndian.Uint32(b)) != len(b)-4 {
 		t.Fatal("invalid frame length")
@@ -120,7 +125,7 @@ func TestHeartbeatStreamAndExpiry(t *testing.T) {
 	if w = request(h, "GET", "/api/servers/single/127.0.0.1:30120", ""); w.Code != 404 {
 		t.Fatal("stale single")
 	}
-	if w = request(h, "GET", "/api/servers/streamRedir/", ""); w.Body.Len() != 0 {
+	if w = request(h, "GET", "/api/servers/stream/", ""); w.Body.Len() != 0 {
 		t.Fatal("stale stream")
 	}
 	if len(reg.servers) != 0 {
@@ -1258,8 +1263,171 @@ func TestUpvotesFeaturedAndJoinLinks(t *testing.T) {
 	}
 }
 
+// bridgeHeartbeatFixture is the heartbeat that tools/nsm-bridge (the drop-in
+// FiveM script) posts to /api/serverlist/ingress. It is the fixture generated
+// from the script itself (tools/nsm-bridge/tests/emit_heartbeat.py), so this
+// test exercises the exact payload an owner would produce.
+func bridgeHeartbeatFixture(t *testing.T) string {
+	t.Helper()
+	path := filepath.Join("..", "nsm-bridge", "tests", "fixtures", "heartbeat.json")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("cannot read the nsm-bridge fixture: %v", err)
+	}
+	return string(raw)
+}
 
+func TestBridgeHeartbeatIsListed(t *testing.T) {
+	h := setupTest(t)
 
+	if w := request(h, "POST", "/api/serverlist/ingress", bridgeHeartbeatFixture(t)); w.Code != 200 {
+		t.Fatalf("bridge heartbeat rejected: %d %s", w.Code, w.Body.String())
+	}
 
+	// The browser resolves the list through the Location header of
+	// /api/servers/streamRedir/ and then fetches that URL.
+	w := request(h, "GET", "/api/servers/streamRedir/", "")
+	if w.Code != http.StatusFound {
+		t.Fatalf("streamRedir must be a redirect: %d", w.Code)
+	}
+	loc := w.Header().Get("Location")
+	if !strings.HasSuffix(loc, "/api/servers/stream/") {
+		t.Fatalf("Location header missing: %q", loc)
+	}
 
+	w = request(h, "GET", "/api/servers/stream/", "")
+	if w.Code != 200 {
+		t.Fatalf("stream failed: %d", w.Code)
+	}
+	entries, err := decodeUpstreamStream(w.Body.Bytes())
+	if err != nil {
+		t.Fatalf("stream decode failed: %v", err)
+	}
+	data, ok := entries["127.0.0.1:30120"]
+	if !ok {
+		t.Fatalf("bridge server missing from the list: %v", entries)
+	}
+	if data.Hostname != "My FiveM Server" || data.Clients != 3 || data.SVMaxclients != 48 {
+		t.Fatalf("unexpected bridge entry: %+v", data)
+	}
+	if data.Vars["gamename"] != "gta5" {
+		t.Fatalf("browser filter var missing: %+v", data.Vars)
+	}
 
+	// The stream path serves the same list.
+	wStream := request(h, "GET", "/api/servers/stream/", "")
+	if wStream.Code != 200 {
+		t.Fatalf("stream path failed: %d", wStream.Code)
+	}
+	if _, err := decodeUpstreamStream(wStream.Body.Bytes()); err != nil {
+		t.Fatalf("stream path body is not a server stream: %v", err)
+	}
+
+	// And the single-server lookup resolves it.
+	wSingle := request(h, "GET", "/api/servers/single/127.0.0.1:30120", "")
+	if wSingle.Code != 200 || !strings.Contains(wSingle.Body.String(), "My FiveM Server") {
+		t.Fatalf("single lookup failed: %d %s", wSingle.Code, wSingle.Body.String())
+	}
+}
+
+func TestUpstreamFederation(t *testing.T) {
+	h := setupTest(t)
+
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/api/servers/streamRedir/"):
+			body := streamBytes(map[string]*entry{
+				"1.2.3.4:30120": {data: ServerData{
+					Hostname: "Stock FiveM Server",
+					Clients:  7,
+					Vars:     map[string]string{"gamename": "gta5", "sv_licenseKey": "secret"},
+				}},
+			})
+			w.Header().Set("Content-Type", "application/octet-stream")
+			w.Write(body)
+		case strings.Contains(r.URL.Path, "/api/servers/single/"):
+			w.Header().Set("Content-Type", "application/json")
+			w.Write([]byte(`{"EndPoint":"1.2.3.4:30120","Data":{"hostname":"Stock FiveM Server","clients":7,"vars":{"gamename":"gta5","sv_licenseKey":"secret"}}}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer upstream.Close()
+
+	upstreamServerListURL = upstream.URL
+	upstreamEntries = map[string]ServerData{}
+	upstreamFetched = time.Time{}
+
+	if w := request(h, "POST", "/api/serverlist/ingress", bridgeHeartbeatFixture(t)); w.Code != 200 {
+		t.Fatalf("bridge heartbeat rejected: %d %s", w.Code, w.Body.String())
+	}
+
+	w := request(h, "GET", "/api/servers/stream/", "")
+	entries, err := decodeUpstreamStream(w.Body.Bytes())
+	if err != nil {
+		t.Fatalf("stream decode failed: %v", err)
+	}
+	if _, ok := entries["127.0.0.1:30120"]; !ok {
+		t.Fatalf("NSM server missing from the merged list")
+	}
+	stock, ok := entries["1.2.3.4:30120"]
+	if !ok {
+		t.Fatalf("upstream server missing from the merged list: %v", entries)
+	}
+	if stock.Hostname != "Stock FiveM Server" || stock.Clients != 7 {
+		t.Fatalf("unexpected upstream entry: %+v", stock)
+	}
+	if _, leaked := stock.Vars["sv_licenseKey"]; leaked {
+		t.Fatalf("upstream secret var was republished: %+v", stock.Vars)
+	}
+
+	// The single-server lookup falls back to the upstream masterlist.
+	wSingle := request(h, "GET", "/api/servers/single/1.2.3.4:30120", "")
+	if wSingle.Code != 200 || !strings.Contains(wSingle.Body.String(), "Stock FiveM Server") {
+		t.Fatalf("upstream single lookup failed: %d %s", wSingle.Code, wSingle.Body.String())
+	}
+	if strings.Contains(wSingle.Body.String(), "secret") {
+		t.Fatalf("upstream secret var was republished: %s", wSingle.Body.String())
+	}
+}
+
+func TestUpstreamFailureKeepsNSMList(t *testing.T) {
+	h := setupTest(t)
+
+	upstreamServerListURL = "http://127.0.0.1:1"
+	upstreamEntries = map[string]ServerData{}
+	upstreamFetched = time.Time{}
+
+	if w := request(h, "POST", "/api/serverlist/ingress", bridgeHeartbeatFixture(t)); w.Code != 200 {
+		t.Fatalf("bridge heartbeat rejected: %d %s", w.Code, w.Body.String())
+	}
+	w := request(h, "GET", "/api/servers/stream/", "")
+	if w.Code != 200 {
+		t.Fatalf("stream failed: %d", w.Code)
+	}
+	entries, err := decodeUpstreamStream(w.Body.Bytes())
+	if err != nil {
+		t.Fatalf("stream decode failed: %v", err)
+	}
+	if _, ok := entries["127.0.0.1:30120"]; !ok {
+		t.Fatalf("NSM server missing while the upstream is down")
+	}
+}
+
+func TestUpstreamFederationIsOptIn(t *testing.T) {
+	// The federation must stay off unless an upstream masterlist is named
+	// explicitly: the NSM server list lists NSM servers by default.
+	t.Setenv("NSM_CFX_SERVERLIST", "")
+	if url := upstreamServerListURLFromEnv(); url != "" {
+		t.Fatalf("the federation must be opt-in, got %q", url)
+	}
+
+	upstreamServerListURL = ""
+	entries, err := fetchUpstreamServers()
+	if err != nil {
+		t.Fatalf("a disabled federation must not fail: %v", err)
+	}
+	if len(entries) != 0 {
+		t.Fatalf("a disabled federation must not fetch anything: %v", entries)
+	}
+}

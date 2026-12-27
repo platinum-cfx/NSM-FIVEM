@@ -1,0 +1,54 @@
+{
+  "fallbackData": {
+    "dynamic": {
+      "clients": 3,
+      "gametype": "Freeroam",
+      "hostname": "My FiveM Server",
+      "mapname": "Los Santos",
+      "svMaxclients": 48,
+      "vars": {
+        "gamename": "gta5",
+        "gametype": "Freeroam",
+        "locale": "en-US",
+        "mapname": "Los Santos",
+        "onesync": "on",
+        "sv_enhancedHostSupport": "true",
+        "sv_hostname": "My FiveM Server",
+        "sv_maxclients": "48",
+        "sv_projectDesc": "A stock FiveM server",
+        "sv_projectName": "My FiveM Server",
+        "sv_pureLevel": "0",
+        "tags": "roleplay,freeroam,fivem"
+      }
+    },
+    "info": {
+      "enhancedHostSupport": true,
+      "resources": [
+        "chat",
+        "mapmanager",
+        "nsm-bridge",
+        "spawnmanager"
+      ],
+      "server": "1.0.0",
+      "vars": {
+        "gametype": "Freeroam",
+        "locale": "en-US",
+        "mapname": "Los Santos",
+        "onesync": "on",
+        "sv_enhancedHostSupport": "true",
+        "sv_hostname": "My FiveM Server",
+        "sv_maxclients": "48",
+        "sv_projectDesc": "A stock FiveM server",
+        "sv_projectName": "My FiveM Server",
+        "sv_pureLevel": "0",
+        "tags": "roleplay,freeroam,fivem"
+      },
+      "version": "1.0.0"
+    },
+    "players": []
+  },
+  "ipOverride": "",
+  "listingToken": "",
+  "port": 30120,
+  "private": false
+}
