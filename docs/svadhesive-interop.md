@@ -195,12 +195,18 @@ cb("");   // <-- what the masterlist used to produce
 
 Answering `200` with the stream in the body and no `Location` header
 therefore yields an empty URL and an empty browser. The masterlist now
-answers with the `Location` header **and** the body, so the browser follows
-the header and anything that reads the body still works:
+answers with a real redirect, exactly like Cfx's own masterlist does, and
+serves the list from the path it points at:
 
 ```
-GET /api/servers/streamRedir/  ->  200, Location: https://nsmultiplayer.com/api/servers/stream/
+GET /api/servers/streamRedir/  ->  302, Location: https://nsmultiplayer.com/api/servers/stream/
+GET /api/servers/stream/        ->  200, application/octet-stream
 ```
+
+This is the same contract PR #6 documents in `docs/nsm-endpoints.md`
+("`GET /api/servers/streamRedir/` … expected response `302` + `Location:
+<base>/api/servers/stream/`"). The deployed masterlist had the `200`-without-
+`Location` defect, so it has to be redeployed — see §9.
 
 ## 6. Mutual visibility — what is and is not covered
 
@@ -236,7 +242,32 @@ Windows machine with GTA V installed, because it cannot be exercised in CI:
 Steps 1 and 2 are the acceptance criteria for "`svadhesive` works with
 NSM"; step 3 is the acceptance criterion for the drop-in script.
 
-## 8. Files
+## 8. Deployment: what has to be updated
+
+Three separate pieces, and they are updated independently:
+
+| Piece | Where it runs | What it needs |
+| --- | --- | --- |
+| `nsm-bridge` (the script) | on the **owner's** FiveM server | copy `tools/nsm-bridge/` into `resources/`, `ensure nsm-bridge` |
+| `NSM-Masterlist.exe` | the NSM VPS (`147.189.174.173` / `nsmultiplayer.com`) | **must be redeployed** — the deployed binary answers `/api/servers/streamRedir/` with `200` and no `Location`, which leaves the in-game browser without a server list. PR #6 lists this as remaining blocker #2. |
+| `NSM.exe` (the client) | the player's PC | only if the client-side fixes of PR #6 are wanted; the masterlist change above works with the current client, because the client only reads the `Location` header. |
+
+The owner needs nothing from the NSM side except the masterlist being
+up to date: the script posts a heartbeat to
+`https://nsmultiplayer.com/api/serverlist/ingress`, which the deployed
+masterlist already accepts — the server shows up on the website and in
+`/api/servers/live` immediately, and in the **in-game browser** as soon as
+the masterlist is redeployed.
+
+To redeploy the masterlist: merge the change, take the new
+`NSM-Masterlist.exe` from the release assets, replace the running binary on
+the VPS and restart it.
+
+```
+https://github.com/platinum-cfx/NSM-FIVEM/releases/download/nsm-v0.8.0-candidate/NSM-Masterlist.exe
+```
+
+## 9. Files
 
 | Path | Purpose |
 | --- | --- |

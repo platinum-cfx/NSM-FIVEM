@@ -95,6 +95,11 @@ Deliberately **not** sent:
 
 ## Requirements
 
+* The NSM masterlist must be up to date. Older builds answer the server-list
+  endpoint without a `Location` header, which leaves the **in-game** browser
+  empty even though your server is listed on the website. See
+  [`docs/svadhesive-interop.md`](../../docs/svadhesive-interop.md#8-deployment-what-has-to-be-updated).
+
 * The game port must be reachable from the internet (UDP + TCP 30120 by
   default) — that is true for any server that is already listed on the Cfx
   masterlist.
@@ -110,6 +115,7 @@ Deliberately **not** sent:
 | `HTTP 403 ... endpoint_owned_by_another_account` | Another NSM account already registered this endpoint. Use a key from the account that owns it. |
 | `heartbeat failed: HTTP 400` | The payload was rejected — usually a wrong `ipOverride`. Leave it empty unless you really need it. |
 | The server is listed but clients cannot connect | The game port is not reachable. The masterlist is fine; the network path is not. |
+| The server is on the website but not in the NSM **browser** | The NSM masterlist is an old build: `/api/servers/streamRedir/` must answer with a redirect. See the deployment note above. |
 
 ## Development
 

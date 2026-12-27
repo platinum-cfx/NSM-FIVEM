@@ -152,7 +152,7 @@ class BridgeAndMergeTests(unittest.TestCase):
         )
         self.assertEqual(status, 200, body)
 
-        status, body, _ = self.request("GET", "/api/servers/streamRedir/")
+        status, body, _ = self.request("GET", "/api/servers/stream/")
         self.assertEqual(status, 200)
         entries = u.decode_server_stream(body)
         endpoints = [ep for ep, _ in entries]
@@ -196,7 +196,7 @@ class BridgeAndMergeTests(unittest.TestCase):
                 "vars": {"gamename": "gta5", "sv_licenseKey": "should-not-be-published"},
             }
         }
-        status, body, _ = self.request("GET", "/api/servers/streamRedir/")
+        status, body, _ = self.request("GET", "/api/servers/stream/")
         self.assertEqual(status, 200)
         entries = dict(u.decode_server_stream(body))
         self.assertIn("1.2.3.4:30120", entries)
@@ -220,7 +220,8 @@ class BridgeAndMergeTests(unittest.TestCase):
             json.dumps(bridge_heartbeat(hostname="NSM copy")),
             {"Content-Type": "application/json"},
         )
-        status, body, _ = self.request("GET", "/api/servers/streamRedir/")
+        status, body, _ = self.request("GET", "/api/servers/stream/")
+        self.assertEqual(status, 200)
         entries = dict(u.decode_server_stream(body))
         self.assertEqual(entries["127.0.0.1:30120"]["hostname"], "NSM copy")
 
@@ -253,7 +254,7 @@ class BridgeAndMergeTests(unittest.TestCase):
                 json.dumps(bridge_heartbeat()),
                 {"Content-Type": "application/json"},
             )
-            status, body, _ = self.request("GET", "/api/servers/streamRedir/")
+            status, body, _ = self.request("GET", "/api/servers/stream/")
             self.assertEqual(status, 200)
             entries = dict(u.decode_server_stream(body))
             self.assertIn("127.0.0.1:30120", entries)
@@ -262,10 +263,15 @@ class BridgeAndMergeTests(unittest.TestCase):
 
     # -- browser contract --------------------------------------------------
 
-    def test_stream_redir_sends_location_header(self):
+    def test_stream_redir_is_a_redirect(self):
+        """The browser resolves the list through the Location header.
+
+        gsclient:url performs the request with followLocation = false and
+        hands the Location header to the UI, so this endpoint has to answer
+        with a real redirect.
+        """
         status, body, headers = self.request("GET", "/api/servers/streamRedir/")
-        self.assertEqual(status, 200)
-        self.assertTrue(body is not None)
+        self.assertEqual(status, 302, body)
         location = headers.get("Location", "")
         self.assertTrue(location.endswith("/api/servers/stream/"), location)
 
@@ -304,14 +310,14 @@ class StreamPathTests(unittest.TestCase):
 
     def test_location_target_resolves(self):
         status, body, headers = self.request("GET", "/api/servers/streamRedir/")
-        self.assertEqual(status, 200)
+        self.assertEqual(status, 302, body)
         location = headers.get("Location")
         self.assertTrue(location, "the browser needs a Location header")
 
         path = location[location.index("/api/"):]
         status, body, _ = self.request("GET", path)
         self.assertEqual(status, 200, "the Location target must resolve")
-        self.assertEqual(body, self.request("GET", "/api/servers/streamRedir/")[1])
+        self.assertEqual(body, self.request("GET", "/api/servers/stream/")[1])
 
 
 class UpstreamOptInTests(unittest.TestCase):

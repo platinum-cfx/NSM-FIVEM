@@ -261,7 +261,11 @@ func publicBaseURL(r *http.Request) string {
 	if configuredPublicURL != "" {
 		return configuredPublicURL
 	}
-	host := strings.TrimSpace(r.Header.Get("Host"))
+	// Go keeps the Host header in r.Host, not in r.Header.
+	host := strings.TrimSpace(r.Host)
+	if host == "" {
+		host = strings.TrimSpace(r.Header.Get("Host"))
+	}
 	if host == "" {
 		host = "127.0.0.1"
 	}
@@ -777,15 +781,18 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		fmt.Fprint(w, body)
 
-	case path == "/api/servers/streamRedir/" || path == "/api/servers/streamRedir" || path == "/api/servers/stream/" || path == "/api/servers/stream":
-		// The in-game browser resolves the list through this endpoint and
-		// reads the Location header, so we send both: the Location header
-		// for the browser and the stream itself for anything that reads the
-		// body directly.
+	case path == "/api/servers/streamRedir/" || path == "/api/servers/streamRedir":
+		// The in-game browser resolves the list through this endpoint with
+		// followLocation = false and reads the Location header, so this has
+		// to be a real redirect - answering 200 leaves the browser without a
+		// server list.
+		w.Header().Set("Location", publicBaseURL(r)+"/api/servers/stream/")
+		w.WriteHeader(http.StatusFound)
+
+	case path == "/api/servers/stream/" || path == "/api/servers/stream":
 		body := streamBytes(mergedServerEntries())
 		w.Header().Set("Content-Type", "application/octet-stream")
 		w.Header().Set("Content-Length", strconv.Itoa(len(body)))
-		w.Header().Set("Location", publicBaseURL(r)+"/api/servers/stream/")
 		w.WriteHeader(http.StatusOK)
 		w.Write(body)
 

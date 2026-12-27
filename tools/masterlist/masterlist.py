@@ -321,17 +321,22 @@ class Handler(BaseHTTPRequestHandler):
         if path in ("/", "/health"):
             self._send(200, "NSM masterlist service\n", "text/plain")
 
-        elif path in ("/api/servers/streamRedir/", "/api/servers/streamRedir",
-                      "/api/servers/stream", "/api/servers/stream/"):
-            # The in-game browser resolves the list through this endpoint. It
-            # expects a redirect (the client's `gsclient:url` RPC reads the
-            # Location header), so we send both: the Location header for the
-            # browser and the stream itself for anything that reads the body.
+        elif path in ("/api/servers/streamRedir/", "/api/servers/streamRedir"):
+            # The in-game browser resolves the list through this endpoint with
+            # followLocation = false and reads the Location header, so this
+            # has to be a real redirect - answering 200 leaves the browser
+            # without a server list.
+            self.send_response(302)
+            self.send_header("Location", self.public_base() + "/api/servers/stream/")
+            self.send_header("Content-Length", "0")
+            self._cors()
+            self.end_headers()
+
+        elif path in ("/api/servers/stream", "/api/servers/stream/"):
             body = stream_bytes(self.merged_entries())
             self.send_response(200)
             self.send_header("Content-Type", "application/octet-stream")
             self.send_header("Content-Length", str(len(body)))
-            self.send_header("Location", self.public_base() + "/api/servers/stream/")
             self._cors()
             self.end_headers()
             if self.command != "HEAD":

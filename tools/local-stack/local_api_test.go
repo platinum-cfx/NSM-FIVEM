@@ -64,8 +64,9 @@ func TestRouteContracts(t *testing.T) {
 		{"GET", "/v1/public/notices/fivem", 200, `[]`},
 		{"GET", "/v1/public/pool-size-limits/fivem", 200, `{}`},
 		{"GET", "/runtime/counts.json", 200, `[0,null,null]`},
-		{"GET", "/api/servers/streamRedir/", 200, ``},
-		{"GET", "/api/servers/streamRedir", 200, ``},
+		{"GET", "/api/servers/streamRedir/", 302, ``},
+		{"GET", "/api/servers/streamRedir", 302, ``},
+		{"GET", "/api/servers/stream/", 200, ``},
 		{"GET", "/api/servers/single/127.0.0.1:30120", 404, `{}`},
 		{"GET", "/api/servers/icon/127.0.0.1:30120/0.png", 404, ``},
 		{"GET", "/api/ticket/pubkey", 503, `no trusted public key`},
@@ -99,7 +100,7 @@ func TestHeartbeatStreamAndExpiry(t *testing.T) {
 	if w := request(h, "POST", "/api/serverlist/ingress", validHeartbeat); w.Code != 200 {
 		t.Fatal(w.Body.String())
 	}
-	w := request(h, "GET", "/api/servers/streamRedir/", "")
+	w := request(h, "GET", "/api/servers/stream/", "")
 	b := w.Body.Bytes()
 	if len(b) < 4 || int(binary.LittleEndian.Uint32(b)) != len(b)-4 {
 		t.Fatal("invalid frame length")
@@ -124,7 +125,7 @@ func TestHeartbeatStreamAndExpiry(t *testing.T) {
 	if w = request(h, "GET", "/api/servers/single/127.0.0.1:30120", ""); w.Code != 404 {
 		t.Fatal("stale single")
 	}
-	if w = request(h, "GET", "/api/servers/streamRedir/", ""); w.Body.Len() != 0 {
+	if w = request(h, "GET", "/api/servers/stream/", ""); w.Body.Len() != 0 {
 		t.Fatal("stale stream")
 	}
 	if len(reg.servers) != 0 {
@@ -1283,9 +1284,20 @@ func TestBridgeHeartbeatIsListed(t *testing.T) {
 		t.Fatalf("bridge heartbeat rejected: %d %s", w.Code, w.Body.String())
 	}
 
+	// The browser resolves the list through the Location header of
+	// /api/servers/streamRedir/ and then fetches that URL.
 	w := request(h, "GET", "/api/servers/streamRedir/", "")
+	if w.Code != http.StatusFound {
+		t.Fatalf("streamRedir must be a redirect: %d", w.Code)
+	}
+	loc := w.Header().Get("Location")
+	if !strings.HasSuffix(loc, "/api/servers/stream/") {
+		t.Fatalf("Location header missing: %q", loc)
+	}
+
+	w = request(h, "GET", "/api/servers/stream/", "")
 	if w.Code != 200 {
-		t.Fatalf("streamRedir failed: %d", w.Code)
+		t.Fatalf("stream failed: %d", w.Code)
 	}
 	entries, err := decodeUpstreamStream(w.Body.Bytes())
 	if err != nil {
@@ -1302,12 +1314,6 @@ func TestBridgeHeartbeatIsListed(t *testing.T) {
 		t.Fatalf("browser filter var missing: %+v", data.Vars)
 	}
 
-	// The in-game browser resolves the list through the Location header.
-	loc := w.Header().Get("Location")
-	if !strings.HasSuffix(loc, "/api/servers/stream/") {
-		t.Fatalf("Location header missing: %q", loc)
-	}
-
 	// The stream path serves the same list.
 	wStream := request(h, "GET", "/api/servers/stream/", "")
 	if wStream.Code != 200 {
@@ -1315,9 +1321,6 @@ func TestBridgeHeartbeatIsListed(t *testing.T) {
 	}
 	if _, err := decodeUpstreamStream(wStream.Body.Bytes()); err != nil {
 		t.Fatalf("stream path body is not a server stream: %v", err)
-	}
-	if wStream.Body.String() != w.Body.String() {
-		t.Fatalf("the Location target does not serve the same list")
 	}
 
 	// And the single-server lookup resolves it.
@@ -1359,7 +1362,7 @@ func TestUpstreamFederation(t *testing.T) {
 		t.Fatalf("bridge heartbeat rejected: %d %s", w.Code, w.Body.String())
 	}
 
-	w := request(h, "GET", "/api/servers/streamRedir/", "")
+	w := request(h, "GET", "/api/servers/stream/", "")
 	entries, err := decodeUpstreamStream(w.Body.Bytes())
 	if err != nil {
 		t.Fatalf("stream decode failed: %v", err)
@@ -1398,9 +1401,9 @@ func TestUpstreamFailureKeepsNSMList(t *testing.T) {
 	if w := request(h, "POST", "/api/serverlist/ingress", bridgeHeartbeatFixture(t)); w.Code != 200 {
 		t.Fatalf("bridge heartbeat rejected: %d %s", w.Code, w.Body.String())
 	}
-	w := request(h, "GET", "/api/servers/streamRedir/", "")
+	w := request(h, "GET", "/api/servers/stream/", "")
 	if w.Code != 200 {
-		t.Fatalf("streamRedir failed: %d", w.Code)
+		t.Fatalf("stream failed: %d", w.Code)
 	}
 	entries, err := decodeUpstreamStream(w.Body.Bytes())
 	if err != nil {

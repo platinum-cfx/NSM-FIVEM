@@ -107,11 +107,14 @@ class EndToEndRegistrationTests(unittest.TestCase):
         self.assertEqual(status, 200, body)
 
         status, body, headers = self.request("GET", "/api/servers/streamRedir/")
-        self.assertEqual(status, 200)
+        self.assertEqual(status, 302, body)
         self.assertTrue(
             headers.get("Location", "").endswith("/api/servers/stream/"),
             headers,
         )
+
+        status, body, _ = self.request("GET", "/api/servers/stream/")
+        self.assertEqual(status, 200)
 
         entries = dict(self.u.decode_server_stream(body))
         self.assertIn("127.0.0.1:30120", entries)
